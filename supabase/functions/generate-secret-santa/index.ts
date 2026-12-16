@@ -20,8 +20,34 @@ Deno.serve(async (request) => {
     return new Response("Forbidden", { status: 403 });
   }
 
-  const { eventId, restart } = await request.json();
+  const { eventId, restart, finalize } = await request.json();
   if (!eventId) return new Response("eventId is required", { status: 400 });
+
+  if (finalize) {
+    const { data: pending, error: pendingError } = await service
+      .from("santa_assignments")
+      .select("id")
+      .eq("event_id", eventId)
+      .eq("finalized", false);
+    if (pendingError) return new Response(pendingError.message, { status: 500 });
+    if (!pending?.length) return new Response("Generate assignments before finalizing", { status: 409 });
+    const { error } = await service
+      .from("santa_assignments")
+      .update({ finalized: true })
+      .eq("event_id", eventId)
+      .eq("finalized", false);
+    if (error) return new Response(error.message, { status: 500 });
+    await service.from("audit_logs").insert({
+      actor_id: user.id,
+      action: "secret_santa_finalize",
+      entity: "event",
+      entity_id: eventId
+    });
+    return new Response(JSON.stringify({ finalized: true }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" }
+    });
+  }
 
   const { data: participants, error: participantError } = await service
     .from("santa_participants")

@@ -38,7 +38,7 @@ create table if not exists public.applications (
   name text not null,
   icon text,
   description text,
-  url text not null,
+  url text not null unique,
   category text,
   integration_type integration_type not null default 'external',
   required_permissions text[] not null default '{}',

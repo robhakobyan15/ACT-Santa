@@ -165,6 +165,13 @@
   .auth-actions { display: flex; flex-wrap: wrap; gap: 8px; }
   .file-input { padding: 10px; }
   .upload-preview { width: 100%; max-height: 280px; object-fit: cover; border-radius: 12px; display: none; }
+  dialog { width: min(520px, calc(100% - 28px)); border: 1px solid var(--border); border-radius: 22px; background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+  dialog::backdrop { background: rgba(5,8,13,.72); backdrop-filter: blur(8px); }
+  .dialog-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  .dialog-close { border:0; background:transparent; color:var(--muted); font-size:1.6rem; cursor:pointer; }
+  .auth-tabs { display:flex; gap:8px; margin:18px 0; }
+  .auth-tabs .chip { flex:1; }
+  .admin-grid { display:grid; gap:16px; grid-template-columns: repeat(auto-fit,minmax(220px,1fr)); }
 
   footer { padding: 36px 0 60px; border-top: 1px solid var(--border); color: var(--muted); font-size: .9rem; }
 
@@ -347,6 +354,21 @@
   </div>
 </section>
 
+<section id="admin" style="background: var(--surface)">
+  <div class="wrap">
+    <div class="eyebrow">Administration</div>
+    <h2>ACT Santa control center</h2>
+    <p>Administrative tools are restricted by Supabase roles and RLS. No browser-only role claim grants access.</p>
+    <div class="admin-grid" style="margin-top:24px">
+      <div class="card"><h3>Participants</h3><p>Review registrations and event participation.</p><button class="btn small ghost admin-action" type="button" data-action="participants">Open</button></div>
+      <div class="card"><h3>Secret Santa</h3><p>Generate or restart matching before finalization.</p><button class="btn small ghost admin-action" type="button" data-action="matching">Open</button></div>
+      <div class="card"><h3>Dress submissions</h3><p>Approve, reject or request changes.</p><button class="btn small ghost admin-action" type="button" data-action="submissions">Open</button></div>
+      <div class="card"><h3>Applications</h3><p>Manage the ACT OS application registry.</p><button class="btn small ghost admin-action" type="button" data-action="applications">Open</button></div>
+    </div>
+    <p class="notice" id="admin-notice" role="status"></p>
+  </div>
+</section>
+
 <section id="apps">
   <div class="wrap">
     <div class="eyebrow">ACT OS</div>
@@ -355,6 +377,29 @@
     <div class="apps" id="application-launcher" style="margin-top:24px"></div>
   </div>
 </section>
+
+<dialog id="auth-dialog">
+  <div class="dialog-head"><div><div class="eyebrow">ACT ID</div><h3 id="auth-title">Sign in</h3></div><button class="dialog-close" id="auth-close" type="button" aria-label="Close">×</button></div>
+  <div class="auth-tabs" role="tablist">
+    <button class="chip active" type="button" data-auth-mode="signin">Sign in</button>
+    <button class="chip" type="button" data-auth-mode="signup">Create account</button>
+    <button class="chip" type="button" data-auth-mode="recovery">Recovery</button>
+  </div>
+  <form id="auth-form" class="form-grid">
+    <label id="name-field" hidden>Full name<input name="fullName" maxlength="80"></label>
+    <label id="designation-field" hidden>Designation
+      <select name="designation"><option value="student">Student</option><option value="teacher">Teacher</option></select>
+    </label>
+    <label class="full">Email<input name="email" type="email" autocomplete="email" required></label>
+    <label class="full" id="password-field">Password<input name="password" type="password" autocomplete="current-password" minlength="8" required></label>
+    <div class="full auth-actions">
+      <button class="btn" id="auth-submit" type="submit">Continue</button>
+      <button class="btn ghost" id="google-login" type="button">Continue with Google</button>
+      <button class="btn ghost" id="apple-login" type="button">Continue with Apple</button>
+    </div>
+  </form>
+  <p class="notice" id="auth-notice" role="status"></p>
+</dialog>
 
 <footer>
   <div class="wrap">Christmas Party · Application details are visible to organizers only.</div>
@@ -601,10 +646,35 @@
     window.ACT_SUPABASE = supabase;
   }
 
+  async function loadApplicationRegistry() {
+    if (!supabase) return;
+    const { data, error } = await supabase
+      .from("applications")
+      .select("name,icon,description,url,category,integration_type,enabled,display_order")
+      .eq("enabled", true)
+      .order("display_order");
+    if (error || !data?.length) return;
+    launcher.innerHTML = "";
+    data.forEach(app => {
+      const card = document.createElement(app.url === "#" ? "div" : "a");
+      card.className = "card app";
+      if (app.url !== "#") {
+        card.href = app.url;
+        if (/^https?:/.test(app.url)) card.target = "_blank";
+        if (/^https?:/.test(app.url)) card.rel = "noopener";
+      }
+      card.innerHTML = `<div class="icon">${escapeHtml(app.icon || "🔗")}</div><div class="cat">${escapeHtml(app.category || "Application")}</div><h3>${escapeHtml(app.name)}</h3><p>${escapeHtml(app.description || "")}</p><small>${escapeHtml(app.integration_type)}</small>`;
+      launcher.append(card);
+    });
+  }
+  loadApplicationRegistry();
+
   const accountName = document.getElementById("account-name");
   const accountButton = document.getElementById("account-button");
   const joinButton = document.getElementById("join-santa");
   const santaStatus = document.getElementById("santa-status");
+  const authDialog = document.getElementById("auth-dialog");
+  let authMode = "signin";
 
   accountButton.addEventListener("click", async () => {
     if (!supabase) {
@@ -620,13 +690,59 @@
       joinButton.textContent = "Sign in to join";
       return;
     }
-    const email = prompt("Email address");
-    if (!email) return;
-    const password = prompt("Password");
-    if (!password) return;
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) alert(error.message);
+    authDialog.showModal();
   });
+
+  document.getElementById("auth-close").addEventListener("click", () => authDialog.close());
+  document.querySelectorAll("[data-auth-mode]").forEach(button => {
+    button.addEventListener("click", () => {
+      authMode = button.dataset.authMode;
+      document.querySelectorAll("[data-auth-mode]").forEach(tab => tab.classList.toggle("active", tab === button));
+      document.getElementById("auth-title").textContent =
+        authMode === "signup" ? "Create ACT ID" : authMode === "recovery" ? "Reset password" : "Sign in";
+      document.getElementById("name-field").hidden = authMode !== "signup";
+      document.getElementById("designation-field").hidden = authMode !== "signup";
+      document.getElementById("password-field").hidden = authMode === "recovery";
+      document.getElementById("auth-submit").textContent =
+        authMode === "signup" ? "Create account" : authMode === "recovery" ? "Send recovery email" : "Continue";
+      document.querySelector('#auth-form input[name="password"]').required = authMode !== "recovery";
+    });
+  });
+
+  document.getElementById("auth-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!supabase) return;
+    const form = new FormData(event.target);
+    const email = String(form.get("email")).trim();
+    const password = String(form.get("password") || "");
+    let result;
+    if (authMode === "signup") {
+      result = await supabase.auth.signUp({
+        email,
+        password,
+        options: { data: { full_name: String(form.get("fullName")).trim(), designation: form.get("designation") } }
+      });
+    } else if (authMode === "recovery") {
+      result = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/#reset` });
+    } else {
+      result = await supabase.auth.signInWithPassword({ email, password });
+    }
+    const error = result.error;
+    document.getElementById("auth-notice").textContent = error
+      ? error.message
+      : authMode === "signup"
+        ? "Account created. Check your email if verification is required."
+        : authMode === "recovery"
+          ? "Recovery email sent."
+          : "Signed in successfully.";
+  });
+
+  async function providerLogin(provider) {
+    if (!supabase) return;
+    await supabase.auth.signInWithOAuth({ provider, options: { redirectTo: location.origin } });
+  }
+  document.getElementById("google-login").addEventListener("click", () => providerLogin("google"));
+  document.getElementById("apple-login").addEventListener("click", () => providerLogin("apple"));
 
   async function refreshSession() {
     if (!supabase) return;
@@ -637,6 +753,24 @@
     accountButton.textContent = "Sign out";
     santaStatus.textContent = "Signed in. Event participation can be saved by the secure backend.";
     joinButton.textContent = "Join event";
+    const { data: event } = await supabase
+      .from("events")
+      .select("id")
+      .eq("status", "published")
+      .limit(1)
+      .maybeSingle();
+    if (!event) return;
+    const { data: assignment } = await supabase
+      .from("santa_assignments")
+      .select("recipient_id")
+      .eq("event_id", event.id)
+      .eq("giver_id", user.id)
+      .eq("finalized", true)
+      .maybeSingle();
+    if (assignment) {
+      document.getElementById("santa-recipient").textContent =
+        "Your recipient is assigned. Open the private assignment record in the secure participant view.";
+    }
   }
   if (supabase) supabase.auth.onAuthStateChange(refreshSession);
   refreshSession();
@@ -701,6 +835,41 @@
       const { error } = await supabase.from("santa_participants").update({ wishlist }).eq("event_id", event.id).eq("user_id", user.id);
       alert(error ? error.message : "Wishlist saved.");
       document.getElementById("save-wishlist").disabled = false;
+    });
+  });
+
+  document.querySelectorAll(".admin-action").forEach(button => {
+    button.addEventListener("click", async () => {
+      const notice = document.getElementById("admin-notice");
+      if (!supabase) {
+        notice.textContent = "Connect ACT ID before opening administrative tools.";
+        return;
+      }
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        notice.textContent = "Sign in with an authorized organizer account.";
+        return;
+      }
+      const { data: role } = await supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (!role || !["organizer", "admin"].includes(role.role)) {
+        notice.textContent = "Access denied. Administrator roles are assigned only by trusted backend authorization.";
+        return;
+      }
+      if (button.dataset.action === "matching") {
+        const eventId = prompt("Published event ID");
+        if (!eventId) return;
+        notice.textContent = "Generating Secret Santa assignments securely...";
+        const { data, error } = await supabase.functions.invoke("generate-secret-santa", {
+          body: { eventId, restart: false }
+        });
+        notice.textContent = error ? error.message : `Matching created: ${data?.assignmentsCreated || 0} assignments.`;
+        return;
+      }
+      notice.textContent = `${button.closest(".card").querySelector("h3").textContent} workspace requires the corresponding Supabase-backed management view.`;
     });
   });
 
