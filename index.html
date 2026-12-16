@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Christmas Party — Costume Party, Dec 30</title>
+<meta name="description" content="Christmas Party: costume party on December 30 with student and teacher registration.">
+<style>
+  :root {
+    --bg: #0f1218;
+    --surface: #171c26;
+    --surface-2: #1f2634;
+    --text: #f4f1ea;
+    --muted: #a7adbb;
+    --accent: #e0445a;
+    --accent-2: #2fbf8f;
+    --gold: #f2c14e;
+    --border: rgba(255,255,255,.08);
+    --radius: 18px;
+    --shadow: 0 10px 30px rgba(0,0,0,.35);
+  }
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --bg: #fbf8f3; --surface: #ffffff; --surface-2: #f3eee6;
+      --text: #1d2230; --muted: #5d6475; --border: rgba(0,0,0,.08);
+      --shadow: 0 10px 30px rgba(0,0,0,.08);
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 84px; }
+  body {
+    margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.55;
+  }
+  a { color: inherit; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 0 20px; }
+  section { padding: 72px 0; }
+  h1, h2, h3 { font-family: Georgia, "Times New Roman", serif; line-height: 1.15; margin: 0 0 12px; }
+  h1 { font-size: clamp(2.6rem, 7vw, 4.6rem); }
+  h2 { font-size: clamp(1.8rem, 4vw, 2.6rem); }
+  p { margin: 0 0 12px; color: var(--muted); }
+  .eyebrow { text-transform: uppercase; letter-spacing: .14em; font-size: .78rem; color: var(--gold); font-weight: 700; }
+
+  /* Nav */
+  .nav {
+    position: sticky; top: 0; z-index: 50; backdrop-filter: blur(12px);
+    background: color-mix(in srgb, var(--bg) 85%, transparent); border-bottom: 1px solid var(--border);
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  .nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; gap: 16px; }
+  .brand { font-weight: 800; letter-spacing: .02em; text-decoration: none; }
+  .brand span { color: var(--accent); }
+  .nav ul { display: flex; gap: 18px; list-style: none; margin: 0; padding: 0; flex-wrap: wrap; }
+  .nav a { text-decoration: none; color: var(--muted); font-size: .92rem; }
+  .nav a:hover { color: var(--text); }
+
+  /* Buttons */
+  .btn {
+    display: inline-block; border: 0; cursor: pointer; text-decoration: none; font: inherit; font-weight: 700;
+    padding: 13px 22px; border-radius: 999px; background: var(--accent); color: #fff; transition: transform .15s, opacity .15s;
+  }
+  .btn:hover { transform: translateY(-1px); opacity: .92; }
+  .btn.ghost { background: transparent; color: var(--text); border: 1px solid var(--border); }
+  .btn.small { padding: 8px 14px; font-size: .88rem; }
+
+  /* Hero */
+  .hero {
+    position: relative; overflow: hidden; padding: 96px 0 72px;
+    background:
+      radial-gradient(900px 400px at 85% -10%, rgba(224,68,90,.35), transparent 60%),
+      radial-gradient(700px 400px at -10% 110%, rgba(47,191,143,.25), transparent 60%),
+      var(--bg);
+  }
+  .hero .sub { font-size: 1.1rem; max-width: 620px; }
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 28px 0; }
+  .fact { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); }
+  .fact small { display: block; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; font-size: .7rem; }
+  .fact strong { font-size: 1.05rem; }
+
+  /* Cards */
+  .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; box-shadow: var(--shadow); }
+  .card h3 { font-size: 1.2rem; }
+  .step { font-size: .8rem; color: var(--accent); font-weight: 800; letter-spacing: .1em; }
+
+  /* Program */
+  .timeline { position: relative; margin-top: 24px; padding-left: 22px; border-left: 2px solid var(--border); }
+  .slot { position: relative; padding: 0 0 22px 18px; }
+  .slot::before {
+    content: ""; position: absolute; left: -31px; top: 6px; width: 14px; height: 14px; border-radius: 50%;
+    background: var(--accent); box-shadow: 0 0 0 4px var(--bg);
+  }
+  .slot time { font-weight: 800; color: var(--gold); margin-right: 8px; }
+
+  /* Dress code */
+  .rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin: 24px 0 40px; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+  .search {
+    flex: 1 1 240px; padding: 12px 16px; border-radius: 999px; border: 1px solid var(--border);
+    background: var(--surface); color: var(--text); font: inherit;
+  }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    border: 1px solid var(--border); background: var(--surface); color: var(--muted); border-radius: 999px;
+    padding: 8px 14px; cursor: pointer; font: inherit; font-size: .88rem;
+  }
+  .chip.active { background: var(--text); color: var(--bg); border-color: transparent; }
+  .catalog { display: grid; gap: 18px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+  .look {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden;
+    box-shadow: var(--shadow); display: flex; flex-direction: column; transition: transform .2s;
+  }
+  .look:hover { transform: translateY(-4px); }
+  .look .art {
+    height: 170px; display: grid; place-items: center; font-size: 4.2rem;
+  }
+  .look .body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+  .look h4 { margin: 0; font-size: 1.05rem; }
+  .look p { font-size: .9rem; margin: 0; }
+  .look .actions { margin-top: auto; display: flex; gap: 8px; padding-top: 10px; flex-wrap: wrap; }
+  .tag { font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--accent-2); font-weight: 700; }
+  .empty { color: var(--muted); padding: 24px 0; }
+
+  .picks {
+    margin-top: 28px; padding: 22px; border-radius: var(--radius); background: var(--surface-2); border: 1px solid var(--border);
+  }
+  .picks ol { margin: 10px 0 0; padding-left: 22px; color: var(--text); }
+  .picks li { margin: 6px 0; }
+
+  /* Forms */
+  .form-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  label { display: grid; gap: 6px; font-size: .9rem; color: var(--muted); }
+  input, select, textarea {
+    font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border);
+    border-radius: 12px; padding: 12px 14px; width: 100%;
+  }
+  textarea { min-height: 90px; resize: vertical; }
+  .full { grid-column: 1 / -1; }
+  .role { display: flex; gap: 8px; }
+  .role button { flex: 1; }
+  .role button.active { background: var(--accent); color: #fff; border-color: transparent; }
+  .notice { margin-top: 14px; font-size: .95rem; color: var(--accent-2); min-height: 1.4em; }
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 26px; box-shadow: var(--shadow); }
+
+  .ideas { margin-top: 22px; display: grid; gap: 10px; }
+  .idea { background: var(--surface-2); border-radius: 14px; padding: 12px 14px; display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+  .status { font-size: .75rem; font-weight: 800; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; background: rgba(242,193,78,.18); color: var(--gold); }
+
+  /* Launcher */
+  .apps { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .app { text-decoration: none; display: flex; flex-direction: column; gap: 8px; transition: transform .2s, border-color .2s; }
+  .app:hover { transform: translateY(-4px); border-color: var(--accent); }
+  .app .icon { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; font-size: 1.4rem; background: var(--surface-2); }
+  .app .cat { font-size: .72rem; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
+  .app.soon { opacity: .6; pointer-events: none; }
+
+  footer { padding: 36px 0 60px; border-top: 1px solid var(--border); color: var(--muted); font-size: .9rem; }
+
+  @media (max-width: 720px) {
+    .nav ul { display: none; }
+    section { padding: 56px 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; } * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="wrap">
+    <a class="brand" href="#top">Christmas <span>Party</span></a>
+    <ul>
+      <li><a href="#about">About</a></li>
+      <li><a href="#program">Program</a></li>
+      <li><a href="#dress">Dress code</a></li>
+      <li><a href="#register">Register</a></li>
+      <li><a href="#apps">ACT Apps</a></li>
+    </ul>
+    <a class="btn small" href="#register">Register</a>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <div class="eyebrow">Costume party · December 30</div>
+    <h1>Christmas <em>Party</em></h1>
+    <p class="sub">One festive day where everyone shows up in costume: hero, villain, elf or legend. Students and teachers, together.</p>
+    <div class="facts">
+      <div class="fact"><small>Date</small><strong>December 30</strong></div>
+      <div class="fact"><small>Time</small><strong>9:00 AM – 6:00 / 8:00 PM</strong></div>
+      <div class="fact"><small>Place</small><strong>ACT College</strong></div>
+      <div class="fact"><small>Entry</small><strong>By registration</strong></div>
+    </div>
+    <a class="btn" href="#register">Register now</a>
+  </div>
+</header>
+
+<section id="about">
+  <div class="wrap">
+    <div class="eyebrow">What this site is for</div>
+    <h2>Everything about the party in one place</h2>
+    <p>So nobody gets lost in group chats.</p>
+    <div class="grid" style="margin-top:24px">
+      <div class="card"><div class="step">01</div><h3>Learn about the event</h3><p>Date, time, program and rules, always up to date.</p></div>
+      <div class="card"><div class="step">02</div><h3>Register</h3><p>Students and teachers sign up in a minute, so organizers know who is coming.</p></div>
+      <div class="card"><div class="step">03</div><h3>Prepare your look</h3><p>The dress code helps you pick a costume and stay safe and respectful.</p></div>
+      <div class="card"><div class="step">04</div><h3>Help organizers</h3><p>The guest list lets us plan space, treats and contests so everyone is covered.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="program" style="background: var(--surface)">
+  <div class="wrap">
+    <div class="eyebrow">Program</div>
+    <h2>The day, hour by hour</h2>
+    <p>Draft schedule; the party runs from morning until the evening.</p>
+    <div class="timeline">
+      <div class="slot"><time>9:00</time>Doors open, photo zone, welcome drinks</div>
+      <div class="slot"><time>10:00</time>Costume parade</div>
+      <div class="slot"><time>12:00</time>Games, contests and Christmas quiz</div>
+      <div class="slot"><time>14:00</time>Festive lunch and gift exchange</div>
+      <div class="slot"><time>16:00</time>Voting and awards: best, most original and funniest costume</div>
+      <div class="slot"><time>18:00</time>Evening party and music, until about 8:00 PM</div>
+    </div>
+  </div>
+</section>
+
+<section id="dress">
+  <div class="wrap">
+    <div class="eyebrow">Dress code</div>
+    <h2>Pick your costume</h2>
+    <p>Browse the catalog, save favorites, and rank up to three choices. You can also submit your own idea for organizer approval.</p>
+
+    <div class="rules">
+      <div class="card"><h3>Costume required</h3><p>Any character, era or idea works: Santa, elf, movie hero or your own concept.</p></div>
+      <div class="card"><h3>Safety first</h3><p>No real weapons, and no full face coverings: organizers must be able to recognize guests at the door.</p></div>
+      <div class="card"><h3>Respect</h3><p>No costumes that mock or offend people. Everyone is here to have fun.</p></div>
+    </div>
+
+    <div class="toolbar">
+      <input class="search" id="search" type="search" placeholder="Search costumes…" aria-label="Search costumes">
+      <div class="chips" id="chips" role="group" aria-label="Filter by collection"></div>
+    </div>
+
+    <div class="catalog" id="catalog"></div>
+    <div class="empty" id="empty" hidden>No costumes match your search.</div>
+
+    <div class="picks">
+      <h3>Your ranked choices</h3>
+      <p>Pick up to three in order. Click a costume's rank button to set it.</p>
+      <ol id="picks"></ol>
+      <p class="notice" id="picks-notice"></p>
+    </div>
+
+    <div class="panel" style="margin-top:28px">
+      <h3>Submit your own idea</h3>
+      <p>Your idea is reviewed by an organizer before it appears as an approved choice.</p>
+      <form id="idea-form" class="form-grid">
+        <label>Costume name<input name="title" required maxlength="60"></label>
+        <label>Collection
+          <select name="collection">
+            <option>Christmas</option><option>Characters</option><option>Movies</option><option>Legends</option><option>Original</option>
+          </select>
+        </label>
+        <label class="full">Description<textarea name="desc" maxlength="300" placeholder="What does your costume look like?"></textarea></label>
+        <div class="full"><button class="btn" type="submit">Submit idea</button></div>
+      </form>
+      <div class="ideas" id="ideas"></div>
+    </div>
+  </div>
+</section>
+
+<section id="register" style="background: var(--surface)">
+  <div class="wrap">
+    <div class="eyebrow">Register</div>
+    <h2>Join the party</h2>
+    <p>Free entry. Teacher registrations are confirmed by an admin.</p>
+
+    <div class="panel" style="margin-top:24px">
+      <div class="role" role="group" aria-label="Role">
+        <button type="button" class="chip active" data-role="student">Student</button>
+        <button type="button" class="chip" data-role="teacher">Teacher</button>
+      </div>
+      <form id="register-form" class="form-grid" style="margin-top:18px">
+        <label>Full name<input name="name" required maxlength="80"></label>
+        <label>Department
+          <select name="department">
+            <option>Digital Art</option><option>Computer Science</option><option>Engineering</option><option>Other</option>
+          </select>
+        </label>
+        <label>Student group<input name="group" maxlength="30"></label>
+        <label>Your costume (optional)<input name="costume" maxlength="60"></label>
+        <label class="full">Comment (optional)<textarea name="comment" maxlength="300"></textarea></label>
+        <div class="full"><button class="btn" type="submit">Register</button></div>
+      </form>
+      <p class="notice" id="register-notice" role="status"></p>
+      <p style="font-size:.85rem">Demo preview: registrations are not saved. Real sign-in and saving will connect to the event backend (Supabase Auth and database).</p>
+    </div>
+  </div>
+</section>
+
+<section id="apps">
+  <div class="wrap">
+    <div class="eyebrow">ACT OS</div>
+    <h2>ACT app launcher</h2>
+    <p>One place to reach the ACT College ecosystem. Each app keeps its own website and ownership.</p>
+    <div class="apps" style="margin-top:24px">
+      <a class="card app" href="https://portal.actcollege.am/" target="_blank" rel="noopener">
+        <div class="icon">🎓</div><div class="cat">Portal</div><h3>ACT Portal</h3><p>Student and teacher portal.</p>
+      </a>
+      <a class="card app" href="https://actcollege.am/" target="_blank" rel="noopener">
+        <div class="icon">🏫</div><div class="cat">Website</div><h3>ACT College</h3><p>Official college website.</p>
+      </a>
+      <a class="card app" href="#dress">
+        <div class="icon">🎄</div><div class="cat">Event</div><h3>ACT Christmas Party</h3><p>Costume party and Secret Santa.</p>
+      </a>
+      <div class="card app soon">
+        <div class="icon">🎮</div><div class="cat">Coming soon</div><h3>ACT Esports</h3><p>Launcher card added once its URL is confirmed.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">Christmas Party · Application details are visible to organizers only.</div>
+</footer>
+
+<script>
+(function () {
+  // Demo catalog. Replace with rows from the database later.
+  const COSTUMES = [
+    { id: 1, name: "Santa Claus", collection: "Christmas", art: "🎅", bg: "linear-gradient(135deg,#b3261e,#5c0f0a)", desc: "The classic. Red suit, white beard, sack optional." },
+    { id: 2, name: "Elf", collection: "Christmas", art: "🧝", bg: "linear-gradient(135deg,#2e7d32,#0f3d17)", desc: "Pointed ears, striped socks, workshop energy." },
+    { id: 3, name: "Snowman", collection: "Christmas", art: "⛄", bg: "linear-gradient(135deg,#5b8bb5,#1d3a57)", desc: "Cotton-ball beard, carrot nose, top hat." },
+    { id: 4, name: "Reindeer", collection: "Christmas", art: "🦌", bg: "linear-gradient(135deg,#8d6e63,#3e2723)", desc: "Antlers and a glowing red nose." },
+    { id: 5, name: "Superhero", collection: "Characters", art: "🦸", bg: "linear-gradient(135deg,#1565c0,#0b2e59)", desc: "Original cape and emblem. Your own hero." },
+    { id: 6, name: "Wizard", collection: "Characters", art: "🧙", bg: "linear-gradient(135deg,#5e35b1,#261046)", desc: "Robe, staff and a hat with stars." },
+    { id: 7, name: "Medieval Knight", collection: "Legends", art: "🛡️", bg: "linear-gradient(135deg,#546e7a,#1c262b)", desc: "Tabard and shield, no real weapons." },
+    { id: 8, name: "Astronaut", collection: "Legends", art: "👨‍🚀", bg: "linear-gradient(135deg,#00838f,#00303a)", desc: "Space suit made from cardboard and foil." },
+    { id: 9, name: "Movie Detective", collection: "Movies", art: "🕵️", bg: "linear-gradient(135deg,#6d4c41,#2b1c17)", desc: "Trench coat, magnifier, a case to crack." },
+    { id: 10, name: "Gingerbread", collection: "Christmas", art: "🍪", bg: "linear-gradient(135deg,#bf7a3a,#5d3414)", desc: "Frosting, candy buttons, a happy smile." },
+    { id: 11, name: "Pirate Captain", collection: "Movies", art: "🏴‍☠️", bg: "linear-gradient(135deg,#37474f,#101a20)", desc: "Eye patch, hat and a parrot friend." },
+    { id: 12, name: "Time Traveler", collection: "Original", art: "⏳", bg: "linear-gradient(135deg,#ad8b28,#4a3a0c)", desc: "Any era, any century. Make up your own story." }
+  ];
+  const COLLECTIONS = ["All", "Christmas", "Characters", "Movies", "Legends", "Original"];
+  const MAX_PICKS = 3;
+
+  const state = { filter: "All", query: "", picks: [], favorites: new Set(), ideas: [], role: "student" };
+
+  const $ = (sel) => document.querySelector(sel);
+  const el = (tag, props = {}, ...children) => {
+    const n = document.createElement(tag);
+    Object.assign(n, props);
+    children.forEach((c) => n.append(c));
+    return n;
+  };
+
+  function renderChips() {
+    const wrap = $("#chips");
+    wrap.innerHTML = "";
+    COLLECTIONS.forEach((c) => {
+      const b = el("button", { type: "button", className: "chip" + (state.filter === c ? " active" : ""), textContent: c });
+      b.setAttribute("aria-pressed", String(state.filter === c));
+      b.addEventListener("click", () => { state.filter = c; renderChips(); renderCatalog(); });
+      wrap.append(b);
+    });
+  }
+
+  function renderCatalog() {
+    const q = state.query.trim().toLowerCase();
+    const list = COSTUMES.filter((c) =>
+      (state.filter === "All" || c.collection === state.filter) &&
+      (!q || c.name.toLowerCase().includes(q) || c.desc.toLowerCase().includes(q))
+    );
+    const grid = $("#catalog");
+    grid.innerHTML = "";
+    list.forEach((c) => {
+      const rank = state.picks.indexOf(c.id);
+      const fav = state.favorites.has(c.id);
+      const rankBtn = el("button", {
+        type: "button", className: "btn small" + (rank >= 0 ? "" : " ghost"),
+        textContent: rank >= 0 ? `Choice ${rank + 1}` : "Choose",
+        onclick: () => togglePick(c.id)
+      });
+      const favBtn = el("button", {
+        type: "button", className: "btn small ghost",
+        textContent: fav ? "♥ Saved" : "♡ Save",
+        onclick: () => toggleFav(c.id)
+      });
+      grid.append(el("article", { className: "look" },
+        el("div", { className: "art", style: `background:${c.bg}`, textContent: c.art, role: "img", "aria-label": c.name }),
+        el("div", { className: "body" },
+          el("span", { className: "tag", textContent: c.collection }),
+          el("h4", { textContent: c.name }),
+          el("p", { textContent: c.desc }),
+          el("div", { className: "actions" }, rankBtn, favBtn)
+        )
+      ));
+    });
+    $("#empty").hidden = list.length > 0;
+    renderPicks();
+  }
+
+  function togglePick(id) {
+    const i = state.picks.indexOf(id);
+    const notice = $("#picks-notice");
+    if (i >= 0) {
+      state.picks.splice(i, 1);
+      notice.textContent = "";
+    } else if (state.picks.length >= MAX_PICKS) {
+      notice.textContent = `You can rank up to ${MAX_PICKS} choices. Remove one first.`;
+      return;
+    } else {
+      state.picks.push(id);
+      notice.textContent = "";
+    }
+    renderCatalog();
+  }
+
+  function toggleFav(id) {
+    state.favorites.has(id) ? state.favorites.delete(id) : state.favorites.add(id);
+    renderCatalog();
+  }
+
+  function renderPicks() {
+    const ol = $("#picks");
+    ol.innerHTML = "";
+    if (!state.picks.length) {
+      ol.append(el("li", { textContent: "No choices yet.", style: "color:var(--muted)" }));
+      return;
+    }
+    state.picks.forEach((id, idx) => {
+      const c = COSTUMES.find((x) => x.id === id);
+      const remove = el("button", { type: "button", className: "chip", textContent: "Remove", onclick: () => togglePick(id) });
+      ol.append(el("li", {}, `${["First", "Second", "Third"][idx]}: ${c.name} `, remove));
+    });
+  }
+
+  function renderIdeas() {
+    const wrap = $("#ideas");
+    wrap.innerHTML = "";
+    state.ideas.forEach((idea) => {
+      wrap.append(el("div", { className: "idea" },
+        el("div", {}, el("strong", { textContent: idea.title }), el("div", { style: "color:var(--muted);font-size:.9rem", textContent: idea.collection })),
+        el("span", { className: "status", textContent: "Pending review" })
+      ));
+    });
+  }
+
+  $("#search").addEventListener("input", (e) => { state.query = e.target.value; renderCatalog(); });
+
+  $("#idea-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const title = String(f.get("title") || "").trim();
+    if (!title) return;
+    state.ideas.push({ title, collection: f.get("collection") });
+    e.target.reset();
+    renderIdeas();
+  });
+
+  document.querySelectorAll("[data-role]").forEach((b) => {
+    b.addEventListener("click", () => {
+      state.role = b.dataset.role;
+      document.querySelectorAll("[data-role]").forEach((x) => {
+        x.classList.toggle("active", x === b);
+        x.setAttribute("aria-pressed", String(x === b));
+      });
+    });
+  });
+
+  $("#register-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = String(new FormData(e.target).get("name") || "").trim();
+    $("#register-notice").textContent = state.role === "teacher"
+      ? `Thanks, ${name}. Your teacher registration is waiting for admin confirmation.`
+      : `Thanks, ${name}. You're registered for the Christmas Party (demo preview).`;
+    e.target.reset();
+  });
+
+  renderChips();
+  renderCatalog();
+  renderIdeas();
+})();
+</script>
+</body>
+</html>
