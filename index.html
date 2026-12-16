@@ -154,6 +154,18 @@
   .app .cat { font-size: .72rem; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); }
   .app.soon { opacity: .6; pointer-events: none; }
 
+  .account-bar { display: flex; align-items: center; gap: 10px; }
+  .account-bar .identity { color: var(--muted); font-size: .82rem; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+  .secret-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  .assignment { border: 1px solid rgba(47,191,143,.35); background: rgba(47,191,143,.08); }
+  .chat { display: grid; gap: 12px; }
+  .chat-log { min-height: 150px; max-height: 280px; overflow: auto; border: 1px solid var(--border); border-radius: 14px; padding: 14px; background: var(--bg); }
+  .chat-line { margin: 8px 0; }
+  .chat-line strong { color: var(--gold); }
+  .auth-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .file-input { padding: 10px; }
+  .upload-preview { width: 100%; max-height: 280px; object-fit: cover; border-radius: 12px; display: none; }
+
   footer { padding: 36px 0 60px; border-top: 1px solid var(--border); color: var(--muted); font-size: .9rem; }
 
   @media (max-width: 720px) {
@@ -174,10 +186,15 @@
       <li><a href="#about">About</a></li>
       <li><a href="#program">Program</a></li>
       <li><a href="#dress">Dress code</a></li>
+      <li><a href="#secret-santa">Secret Santa</a></li>
+      <li><a href="#ai-assistant">ACT AI</a></li>
       <li><a href="#register">Register</a></li>
       <li><a href="#apps">ACT Apps</a></li>
     </ul>
-    <a class="btn small" href="#register">Register</a>
+    <div class="account-bar">
+      <span class="identity" id="account-name">Guest</span>
+      <button class="btn small ghost" id="account-button" type="button">ACT ID</button>
+    </div>
   </div>
 </nav>
 
@@ -264,9 +281,39 @@
           </select>
         </label>
         <label class="full">Description<textarea name="desc" maxlength="300" placeholder="What does your costume look like?"></textarea></label>
+        <label class="full">Personal or inspiration image<input class="file-input" name="image" type="file" accept="image/jpeg,image/png,image/webp"></label>
+        <div class="full"><img class="upload-preview" id="upload-preview" alt="Submission preview"></div>
         <div class="full"><button class="btn" type="submit">Submit idea</button></div>
       </form>
       <div class="ideas" id="ideas"></div>
+    </div>
+  </div>
+</section>
+
+<section id="secret-santa" style="background: var(--surface)">
+  <div class="wrap">
+    <div class="eyebrow">Secret Santa</div>
+    <h2>Give thoughtfully. Keep the mystery.</h2>
+    <p>Sign in to join an event, save a wishlist and receive a private recipient assignment after matching.</p>
+    <div class="secret-grid" style="margin-top:24px">
+      <div class="card"><h3>Your participation</h3><p id="santa-status">Sign in to view your status.</p><button class="btn" id="join-santa" type="button">Sign in to join</button></div>
+      <div class="card"><h3>Your wishlist</h3><label>Gift preferences<textarea id="santa-wishlist" maxlength="500" placeholder="Examples: books, stationery, size or favorite stores"></textarea></label><button class="btn small ghost" id="save-wishlist" type="button">Save wishlist</button></div>
+      <div class="card assignment"><h3>Your recipient</h3><p id="santa-recipient">Assignments are private and appear only after organizers finalize matching.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="ai-assistant">
+  <div class="wrap">
+    <div class="eyebrow">ACT AI</div>
+    <h2>Ask about the party</h2>
+    <p>Event answers and costume guidance. No API keys are stored in this website.</p>
+    <div class="panel chat" style="margin-top:24px">
+      <div class="chat-log" id="chat-log" aria-live="polite"><div class="chat-line"><strong>ACT AI</strong> Ask me about the schedule, dress code or Secret Santa rules.</div></div>
+      <form id="chat-form" class="form-grid">
+        <label class="full">Message<input id="chat-input" maxlength="500" required placeholder="What should I wear?"></label>
+        <div class="full"><button class="btn" type="submit">Send</button></div>
+      </form>
     </div>
   </div>
 </section>
@@ -305,20 +352,7 @@
     <div class="eyebrow">ACT OS</div>
     <h2>ACT app launcher</h2>
     <p>One place to reach the ACT College ecosystem. Each app keeps its own website and ownership.</p>
-    <div class="apps" style="margin-top:24px">
-      <a class="card app" href="https://portal.actcollege.am/" target="_blank" rel="noopener">
-        <div class="icon">🎓</div><div class="cat">Portal</div><h3>ACT Portal</h3><p>Student and teacher portal.</p>
-      </a>
-      <a class="card app" href="https://actcollege.am/" target="_blank" rel="noopener">
-        <div class="icon">🏫</div><div class="cat">Website</div><h3>ACT College</h3><p>Official college website.</p>
-      </a>
-      <a class="card app" href="#dress">
-        <div class="icon">🎄</div><div class="cat">Event</div><h3>ACT Christmas Party</h3><p>Costume party and Secret Santa.</p>
-      </a>
-      <div class="card app soon">
-        <div class="icon">🎮</div><div class="cat">Coming soon</div><h3>ACT Esports</h3><p>Launcher card added once its URL is confirmed.</p>
-      </div>
-    </div>
+    <div class="apps" id="application-launcher" style="margin-top:24px"></div>
   </div>
 </section>
 
@@ -326,6 +360,8 @@
   <div class="wrap">Christmas Party · Application details are visible to organizers only.</div>
 </footer>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="/act-config.js"></script>
 <script>
 (function () {
   // Demo catalog. Replace with rows from the database later.
@@ -450,13 +486,66 @@
 
   $("#search").addEventListener("input", (e) => { state.query = e.target.value; renderCatalog(); });
 
+  document.querySelector('#idea-form input[name="image"]').addEventListener("change", (event) => {
+    const file = event.target.files?.[0];
+    const preview = document.getElementById("upload-preview");
+    if (!file) {
+      preview.style.display = "none";
+      return;
+    }
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      alert("Use a JPG, PNG or WebP image.");
+      event.target.value = "";
+      preview.style.display = "none";
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      alert("Image must be 10 MB or smaller.");
+      event.target.value = "";
+      preview.style.display = "none";
+      return;
+    }
+    preview.src = URL.createObjectURL(file);
+    preview.style.display = "block";
+  });
+
   $("#idea-form").addEventListener("submit", (e) => {
     e.preventDefault();
     const f = new FormData(e.target);
     const title = String(f.get("title") || "").trim();
     if (!title) return;
+    const image = f.get("image");
     state.ideas.push({ title, collection: f.get("collection") });
+    if (window.ACT_SUPABASE && image instanceof File && image.size) {
+      window.ACT_SUPABASE.auth.getUser().then(async ({ data: { user } }) => {
+        if (!user) {
+          alert("Sign in before uploading an image.");
+          return;
+        }
+        const safeName = `${Date.now()}-${image.name.replace(/[^a-zA-Z0-9_.-]/g, "_")}`;
+        const path = `${user.id}/${safeName}`;
+        const { error: uploadError } = await window.ACT_SUPABASE.storage
+          .from("dress-submissions")
+          .upload(path, image, { upsert: false });
+        if (uploadError) {
+          alert(uploadError.message);
+          return;
+        }
+        const { error: submissionError } = await window.ACT_SUPABASE
+          .from("dress_submissions")
+          .insert({
+            user_id: user.id,
+            title,
+            description: String(f.get("desc") || "").trim(),
+            collection: f.get("collection"),
+            image_path: path
+          });
+        if (submissionError) alert(submissionError.message);
+        else alert("Your costume submission is pending organizer review.");
+      });
+    }
     e.target.reset();
+    document.getElementById("upload-preview").style.display = "none";
     renderIdeas();
   });
 
@@ -482,6 +571,164 @@
   renderChips();
   renderCatalog();
   renderIdeas();
+})();
+</script>
+<script>
+(function () {
+  const apps = [
+    { name:"ACT Portal", icon:"🎓", category:"Portal", description:"Student and teacher portal.", url:"https://portal.actcollege.am/", integration:"external", enabled:true, order:10 },
+    { name:"ACT College", icon:"🏫", category:"Official website", description:"The official ACT College website.", url:"https://actcollege.am/", integration:"external", enabled:true, order:20 },
+    { name:"ACT Esports", icon:"🎮", category:"Platform", description:"ACT Esports application.", url:"#", integration:"external", enabled:false, order:30 },
+    { name:"ACT Christmas Party", icon:"🎄", category:"Event", description:"Costume party and Secret Santa.", url:"#dress", integration:"native", enabled:true, order:40 }
+  ];
+  const launcher = document.getElementById("application-launcher");
+  apps.sort((a,b) => a.order-b.order).filter(app => app.enabled).forEach(app => {
+    const card = document.createElement(app.url === "#" ? "div" : "a");
+    card.className = "card app";
+    if (app.url !== "#") {
+      card.href = app.url;
+      if (/^https?:/.test(app.url)) card.target = "_blank";
+      if (/^https?:/.test(app.url)) card.rel = "noopener";
+    }
+    card.innerHTML = `<div class="icon">${app.icon}</div><div class="cat">${app.category}</div><h3>${app.name}</h3><p>${app.description}</p><small>${app.integration}</small>`;
+    launcher.append(card);
+  });
+
+  let supabase = null;
+  const config = window.ACT_CONFIG || {};
+  if (window.supabase && config.supabaseUrl && config.supabaseAnonKey) {
+    supabase = window.supabase.createClient(config.supabaseUrl, config.supabaseAnonKey);
+    window.ACT_SUPABASE = supabase;
+  }
+
+  const accountName = document.getElementById("account-name");
+  const accountButton = document.getElementById("account-button");
+  const joinButton = document.getElementById("join-santa");
+  const santaStatus = document.getElementById("santa-status");
+
+  accountButton.addEventListener("click", async () => {
+    if (!supabase) {
+      alert("ACT ID is not configured yet. Add the public Supabase URL and anon key to act-config.js.");
+      return;
+    }
+    const { data } = await supabase.auth.getSession();
+    if (data.session) {
+      await supabase.auth.signOut();
+      accountName.textContent = "Guest";
+      accountButton.textContent = "ACT ID";
+      santaStatus.textContent = "Sign in to view your status.";
+      joinButton.textContent = "Sign in to join";
+      return;
+    }
+    const email = prompt("Email address");
+    if (!email) return;
+    const password = prompt("Password");
+    if (!password) return;
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) alert(error.message);
+  });
+
+  async function refreshSession() {
+    if (!supabase) return;
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) return;
+    const user = data.session.user;
+    accountName.textContent = user.user_metadata.full_name || user.email;
+    accountButton.textContent = "Sign out";
+    santaStatus.textContent = "Signed in. Event participation can be saved by the secure backend.";
+    joinButton.textContent = "Join event";
+  }
+  if (supabase) supabase.auth.onAuthStateChange(refreshSession);
+  refreshSession();
+
+  joinButton.addEventListener("click", () => {
+    if (!supabase) {
+      alert("ACT ID is not configured yet.");
+      return;
+    }
+    joinButton.disabled = true;
+    supabase.auth.getUser().then(async ({ data: { user } }) => {
+      if (!user) {
+        alert("Sign in before joining.");
+        joinButton.disabled = false;
+        return;
+      }
+      const { data: event, error: eventError } = await supabase
+        .from("events")
+        .select("id")
+        .eq("status", "published")
+        .order("starts_at", { ascending: true })
+        .limit(1)
+        .maybeSingle();
+      if (eventError || !event) {
+        alert("No published event is available yet.");
+        joinButton.disabled = false;
+        return;
+      }
+      const { error } = await supabase.from("santa_participants").upsert({
+        event_id: event.id,
+        user_id: user.id,
+        active: true
+      }, { onConflict: "event_id,user_id" });
+      if (error) alert(error.message);
+      else {
+        santaStatus.textContent = "Joined the Secret Santa event.";
+        joinButton.textContent = "Joined";
+      }
+      joinButton.disabled = false;
+    });
+  });
+
+  document.getElementById("save-wishlist").addEventListener("click", () => {
+    if (!supabase) {
+      alert("Sign-in and wishlist saving require the Supabase public configuration.");
+      return;
+    }
+    document.getElementById("save-wishlist").disabled = true;
+    supabase.auth.getUser().then(async ({ data: { user } }) => {
+      if (!user) {
+        alert("Sign in before saving.");
+        document.getElementById("save-wishlist").disabled = false;
+        return;
+      }
+      const { data: event } = await supabase.from("events").select("id").eq("status", "published").limit(1).maybeSingle();
+      if (!event) {
+        alert("No published event is available yet.");
+        document.getElementById("save-wishlist").disabled = false;
+        return;
+      }
+      const wishlist = document.getElementById("santa-wishlist").value.trim();
+      const { error } = await supabase.from("santa_participants").update({ wishlist }).eq("event_id", event.id).eq("user_id", user.id);
+      alert(error ? error.message : "Wishlist saved.");
+      document.getElementById("save-wishlist").disabled = false;
+    });
+  });
+
+  document.getElementById("chat-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const input = document.getElementById("chat-input");
+    const log = document.getElementById("chat-log");
+    const message = input.value.trim();
+    if (!message) return;
+    log.insertAdjacentHTML("beforeend", `<div class="chat-line"><strong>You</strong> ${escapeHtml(message)}</div>`);
+    input.value = "";
+    try {
+      const response = await fetch("/.netlify/functions/ai-assistant", {
+        method:"POST",
+        headers:{ "Content-Type":"application/json" },
+        body:JSON.stringify({ message })
+      });
+      const payload = await response.json();
+      log.insertAdjacentHTML("beforeend", `<div class="chat-line"><strong>ACT AI</strong> ${escapeHtml(payload.reply || payload.error || "The assistant is not configured yet.")}</div>`);
+    } catch (_) {
+      log.insertAdjacentHTML("beforeend", `<div class="chat-line"><strong>ACT AI</strong> The assistant is unavailable right now.</div>`);
+    }
+    log.scrollTop = log.scrollHeight;
+  });
+
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, char => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#039;" })[char]);
+  }
 })();
 </script>
 </body>
