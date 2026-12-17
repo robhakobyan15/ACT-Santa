@@ -1,11 +1,43 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { readFile, rm } from "node:fs/promises";
+import vm from "node:vm";
+
+execFileSync(process.execPath, ["scripts/build.js"], {
+  env: {
+    ...process.env,
+    ACT_BUILD_OUTPUT: "test",
+    SUPABASE_URL: "https://example.supabase.co",
+    SUPABASE_ANON_KEY: "test-anon-key"
+  }
+});
+const generatedConfig = await readFile(".act-build-test/act-config.js", "utf8");
+assert.ok(generatedConfig.includes("\n"), "generated ACT config must contain real newlines");
+assert.ok(!generatedConfig.includes("\\n"), "generated ACT config must not contain escaped newline text");
+const generatedWindow = {};
+vm.runInNewContext(generatedConfig, { window: generatedWindow });
+assert.deepEqual(JSON.parse(JSON.stringify(generatedWindow.ACT_CONFIG)), {
+  supabaseUrl: "https://example.supabase.co",
+  supabaseAnonKey: "test-anon-key"
+});
+execFileSync(process.execPath, ["--check", ".act-build-test/act-config.js"]);
+await rm(".act-build-test", { recursive: true, force: true });
 
 const html = await readFile("index.html", "utf8");
 for (const section of ["secret-santa", "ai-assistant", "dress", "application-launcher", "admin"]) {
   assert.ok(html.includes(section), `Missing section or id: ${section}`);
 }
 assert.ok(!/SUPABASE_SERVICE_ROLE_KEY\s*=|OPENAI_API_KEY\s*=/.test(html), "Secret key assigned in frontend");
+for (const [, script] of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)) {
+  if (script.trim()) assert.doesNotThrow(() => new Function(script), "Inline browser script must parse");
+}
+const rankingClient = html.slice(html.indexOf("async function persistPicks"), html.indexOf("function toggleFav"));
+assert.ok(rankingClient.includes("window.ACT_SUPABASE.rpc(\"save_dress_priorities\""));
+assert.ok(!/\bsupabase\b/.test(rankingClient), "Ranking persistence must use its initialized Supabase client");
+assert.ok(html.includes('image_path: imagePath'), "Image submissions must also save when imagePath is null");
+assert.ok(html.includes('client.from("dress_favorites").insert'), "Catalog favorites must persist");
+assert.ok(html.includes('supabase.rpc("get_my_santa_recipient"'));
+assert.ok(!html.includes('.from("santa_assignments")'), "Browser must not read assignment rows");
 
 const migration = await readFile("supabase/migrations/20261216_001_act_santa.sql", "utf8");
 assert.ok(migration.includes("enable row level security"));
@@ -23,13 +55,35 @@ assert.ok(features.includes("secret santa recipient wishlists"));
 assert.ok(features.includes("secret santa recipient profile"));
 assert.ok(features.includes("integration_registry"));
 
+const defects = await readFile("supabase/migrations/20261217_004_registration_privacy_preferences.sql", "utf8");
+assert.ok(defects.includes("revoke insert, update, delete on public.event_registrations from authenticated"));
+assert.ok(defects.includes("register_for_event"));
+assert.ok(defects.includes("review_event_registration"));
+assert.ok(defects.includes("get_my_santa_recipient"));
+assert.ok(defects.includes("save_dress_priorities"));
+assert.ok(defects.includes("consume_act_ai_quota"));
+assert.ok(defects.includes("record_act_ai_usage"));
+assert.ok(!defects.includes("create policy \"secret santa recipient profile\""));
+assert.ok(defects.includes("drop policy if exists \"secret santa recipient profile\""));
+assert.ok(!defects.includes('create policy "registrations owner write"'));
+assert.ok(defects.includes("v_user_id uuid := auth.uid()"));
+assert.ok(defects.includes("nullif(trim(p_comment), ''), 'pending'"));
+assert.ok(defects.includes("registration.full_name is distinct from excluded.full_name"));
+assert.ok(defects.includes("then 'pending'"));
+assert.ok(!/on conflict[\s\S]*?status\s*=\s*excluded\.status/i.test(defects));
+assert.ok(defects.includes("if auth.uid() is null or not public.is_admin()"));
+assert.ok(defects.includes("'full_name', coalesce(profile.full_name"));
+
 const functionSource = await readFile("supabase/functions/generate-secret-santa/index.ts", "utf8");
 assert.ok(functionSource.includes("generate_secret_santa"));
 assert.ok(functionSource.includes('p_finalize'));
 
 const aiSource = await readFile("netlify/functions/ai-assistant.js", "utf8");
 assert.ok(aiSource.includes("export async function handler"));
-assert.ok(aiSource.includes("authorization"));
-assert.ok(aiSource.includes("10"));
+assert.ok(aiSource.includes("/v1/responses"));
+assert.ok(aiSource.includes("x-goog-api-key"));
+assert.ok(aiSource.includes("consume_act_ai_quota"));
+assert.ok(aiSource.includes("AbortController"));
+assert.ok(!aiSource.includes("?key="));
 
 console.log("ACT Santa source tests passed.");

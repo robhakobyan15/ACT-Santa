@@ -1,0 +1,152 @@
+import assert from "node:assert/strict";
+import { handler } from "../netlify/functions/ai-assistant.js";
+
+const originalFetch = globalThis.fetch;
+const originalEnv = { ...process.env };
+const calls = [];
+
+function response(data, status = 200) {
+  return new Response(data === null ? null : JSON.stringify(data), {
+    status,
+    headers: { "Content-Type": "application/json" }
+  });
+}
+
+function configure(provider = "openai") {
+  process.env.SUPABASE_URL = "https://supabase.test";
+  process.env.SUPABASE_ANON_KEY = "public-test-key";
+  process.env.ACT_AI_PROVIDER = provider;
+  process.env.ACT_AI_MODEL = provider === "openai" ? "gpt-6.2-sol" : "gemini-4-neon";
+  process.env.ACT_AI_TIMEOUT_MS = "250";
+  process.env.OPENAI_API_KEY = "private-openai-test-key";
+  process.env.GEMINI_API_KEY = "private-gemini-test-key";
+  delete process.env.ACT_AI_FALLBACK_MODEL;
+  calls.length = 0;
+}
+
+function event(message = "Suggest a safe costume", headers = {}) {
+  return {
+    httpMethod: "POST",
+    headers: { authorization: "Bearer user-session-token", ...headers },
+    body: JSON.stringify({ message })
+  };
+}
+
+function installFetch(providerHandler) {
+  globalThis.fetch = async (input, init = {}) => {
+    const url = String(input);
+    calls.push({ url, init });
+    if (url.endsWith("/auth/v1/user")) return response({ id: "user-123" });
+    if (url.endsWith("/rpc/consume_act_ai_quota")) return response(true);
+    if (url.endsWith("/rpc/record_act_ai_usage")) return response(null, 204);
+    return providerHandler(url, init);
+  };
+}
+
+try {
+  configure();
+  globalThis.fetch = originalFetch;
+  const unauthenticated = await handler({ httpMethod: "POST", headers: {}, body: "{}" });
+  assert.equal(unauthenticated.statusCode, 401);
+
+  configure();
+  delete process.env.ACT_AI_MODEL;
+  const unverifiedModel = await handler(event());
+  assert.equal(unverifiedModel.statusCode, 503);
+
+  configure();
+  installFetch((url) => {
+    assert.equal(url, "https://api.openai.com/v1/responses");
+    const requestBody = JSON.parse(calls.at(-1).init.body);
+    assert.equal(requestBody.model, "gpt-6.2-sol");
+    assert.equal(requestBody.store, false);
+    return response({
+      output_text: "Try a handmade snowman costume.",
+      usage: { input_tokens: 31, output_tokens: 12 }
+    });
+  });
+  const openai = await handler(event());
+  assert.equal(openai.statusCode, 200);
+  assert.match(openai.body, /handmade snowman/);
+  const openaiRequest = calls.find(call => call.url.includes("api.openai.com"));
+  assert.equal(openaiRequest.init.headers.Authorization, "Bearer private-openai-test-key");
+  assert.equal(JSON.stringify(openai).includes("private-openai-test-key"), false);
+  const openaiUsage = calls.find(call => call.url.endsWith("/rpc/record_act_ai_usage"));
+  assert.deepEqual(JSON.parse(openaiUsage.init.body), {
+    p_provider: "openai",
+    p_model: "gpt-6.2-sol",
+    p_status: "success",
+    p_prompt_tokens: 31,
+    p_completion_tokens: 12
+  });
+
+  configure("gemini");
+  installFetch((url) => {
+    assert.equal(url, "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-neon:generateContent");
+    assert.equal(calls.at(-1).init.headers["x-goog-api-key"], "private-gemini-test-key");
+    assert.equal(url.includes("private-gemini-test-key"), false);
+    return response({
+      candidates: [{ content: { parts: [{ text: "A festive elf look." }] } }],
+      usageMetadata: { promptTokenCount: 20, candidatesTokenCount: 8 }
+    });
+  });
+  const gemini = await handler(event());
+  assert.equal(gemini.statusCode, 200);
+  assert.match(gemini.body, /festive elf/);
+
+  configure();
+  globalThis.fetch = async (input, init = {}) => {
+    const url = String(input);
+    calls.push({ url, init });
+    if (url.endsWith("/auth/v1/user")) return response({ id: "user-123" });
+    if (url.endsWith("/rpc/consume_act_ai_quota")) return response(false);
+    if (url.endsWith("/rpc/record_act_ai_usage")) return response(null, 204);
+    throw new Error(`Provider must not be called: ${url}`);
+  };
+  const rateLimited = await handler(event());
+  assert.equal(rateLimited.statusCode, 429);
+  assert.equal(calls.some(call => call.url.includes("api.openai.com")), false);
+
+  configure();
+  let aborted = false;
+  installFetch((url, init) => {
+    if (!url.includes("api.openai.com")) throw new Error(`Unexpected request: ${url}`);
+    return new Promise((resolve, reject) => {
+      init.signal.addEventListener("abort", () => {
+        aborted = true;
+        reject(new DOMException("Aborted", "AbortError"));
+      }, { once: true });
+    });
+  });
+  const timeout = await handler(event());
+  assert.equal(timeout.statusCode, 504);
+  assert.equal(aborted, true);
+  const timeoutUsage = calls.find(call => call.url.endsWith("/rpc/record_act_ai_usage"));
+  assert.equal(JSON.parse(timeoutUsage.init.body).p_status, "timeout");
+
+  configure();
+  process.env.ACT_AI_FALLBACK_MODEL = "gpt-6.3-astra";
+  let modelAttempts = 0;
+  installFetch((url, init) => {
+    if (!url.includes("api.openai.com")) throw new Error(`Unexpected request: ${url}`);
+    modelAttempts += 1;
+    const requestBody = JSON.parse(init.body);
+    if (modelAttempts === 1) {
+      assert.equal(requestBody.model, "gpt-6.2-sol");
+      return response({ error: "model unavailable" }, 404);
+    }
+    assert.equal(requestBody.model, "gpt-6.3-astra");
+    return response({ output_text: "Fallback response", usage: { input_tokens: 4, output_tokens: 6 } });
+  });
+  const fallback = await handler(event());
+  assert.equal(fallback.statusCode, 200);
+  assert.equal(modelAttempts, 2);
+
+  console.log("ACT AI mocked integration/security tests passed.");
+} finally {
+  globalThis.fetch = originalFetch;
+  for (const key of Object.keys(process.env)) {
+    if (!(key in originalEnv)) delete process.env[key];
+  }
+  Object.assign(process.env, originalEnv);
+}

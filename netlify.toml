@@ -2,6 +2,10 @@
   command = "node scripts/build.js"
   publish = "dist"
   functions = "netlify/functions"
+  node_bundler = "esbuild"
+
+  [build.environment]
+    NODE_VERSION = "22"
 
 [[headers]]
   for = "/*"
