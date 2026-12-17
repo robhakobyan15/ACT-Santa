@@ -303,7 +303,7 @@
     <h2>Give thoughtfully. Keep the mystery.</h2>
     <p>Sign in to join an event, save a wishlist and receive a private recipient assignment after matching.</p>
     <div class="secret-grid" style="margin-top:24px">
-      <div class="card"><h3>Your participation</h3><p id="santa-status">Sign in to view your status.</p><button class="btn" id="join-santa" type="button">Sign in to join</button></div>
+      <div class="card"><h3>Your participation</h3><p id="santa-status">Sign in to view your status.</p><button class="btn" id="join-santa" type="button">Sign in to join</button><button class="btn small ghost" id="leave-santa" type="button" hidden>Leave event</button></div>
       <div class="card"><h3>Your wishlist</h3><label>Gift preferences<textarea id="santa-wishlist" maxlength="500" placeholder="Examples: books, stationery, size or favorite stores"></textarea></label><button class="btn small ghost" id="save-wishlist" type="button">Save wishlist</button></div>
       <div class="card assignment"><h3>Your recipient</h3><p id="santa-recipient">Assignments are private and appear only after organizers finalize matching.</p></div>
     </div>
@@ -330,6 +330,20 @@
     <div class="eyebrow">Register</div>
     <h2>Join the party</h2>
     <p>Free entry. Teacher registrations are confirmed by an admin.</p>
+
+    <div class="panel" style="margin-top:24px">
+      <h3>ACT profile</h3>
+      <form id="profile-form" class="form-grid">
+        <label>Full name<input name="fullName" maxlength="80"></label>
+        <label>Department<input name="department" maxlength="80"></label>
+        <label>Class or group<input name="studyGroup" maxlength="30"></label>
+        <label>Designation
+          <select name="designation"><option value="student">Student</option><option value="teacher">Teacher</option></select>
+        </label>
+        <div class="full"><button class="btn small ghost" type="submit">Save profile</button></div>
+      </form>
+      <p class="notice" id="profile-notice" role="status"></p>
+    </div>
 
     <div class="panel" style="margin-top:24px">
       <div class="role" role="group" aria-label="Role">
@@ -364,6 +378,7 @@
       <div class="card"><h3>Secret Santa</h3><p>Generate or restart matching before finalization.</p><button class="btn small ghost admin-action" type="button" data-action="matching">Open</button></div>
       <div class="card"><h3>Dress submissions</h3><p>Approve, reject or request changes.</p><button class="btn small ghost admin-action" type="button" data-action="submissions">Open</button></div>
       <div class="card"><h3>Applications</h3><p>Manage the ACT OS application registry.</p><button class="btn small ghost admin-action" type="button" data-action="applications">Open</button></div>
+      <div class="card"><h3>Integrations</h3><p>Review provider configuration and health status.</p><button class="btn small ghost admin-action" type="button" data-action="integrations">Open</button></div>
     </div>
     <p class="notice" id="admin-notice" role="status"></p>
   </div>
@@ -511,6 +526,18 @@
       .limit(1)
       .maybeSingle();
     if (!event) return;
+    const { data: participation } = await supabase
+      .from("santa_participants")
+      .select("active,wishlist")
+      .eq("event_id", event.id)
+      .eq("user_id", user.id)
+      .maybeSingle();
+    if (participation?.active) {
+      santaStatus.textContent = "Joined the Secret Santa event.";
+      joinButton.textContent = "Joined";
+      document.getElementById("leave-santa").hidden = false;
+      document.getElementById("santa-wishlist").value = participation.wishlist || "";
+    }
     await window.ACT_SUPABASE
       .from("dress_priorities")
       .delete()
@@ -811,6 +838,18 @@
     accountButton.textContent = "Sign out";
     santaStatus.textContent = "Signed in. Event participation can be saved by the secure backend.";
     joinButton.textContent = "Join event";
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("full_name,department,study_group,designation")
+      .eq("id", user.id)
+      .maybeSingle();
+    if (profile) {
+      const profileForm = document.getElementById("profile-form");
+      profileForm.elements.fullName.value = profile.full_name || "";
+      profileForm.elements.department.value = profile.department || "";
+      profileForm.elements.studyGroup.value = profile.study_group || "";
+      profileForm.elements.designation.value = profile.designation || "student";
+    }
     const { data: event } = await supabase
       .from("events")
       .select("id")
@@ -828,6 +867,16 @@
     if (assignment) {
       document.getElementById("santa-recipient").textContent =
         "Your recipient is assigned. Open the private assignment record in the secure participant view.";
+      const { data: recipient } = await supabase
+        .from("santa_participants")
+        .select("wishlist,gift_preferences,notes")
+        .eq("event_id", event.id)
+        .eq("user_id", assignment.recipient_id)
+        .maybeSingle();
+      if (recipient) {
+        document.getElementById("santa-recipient").textContent =
+          `Wishlist: ${recipient.wishlist || "No wishlist added."}`;
+      }
     }
   }
   if (supabase) supabase.auth.onAuthStateChange(refreshSession);
@@ -869,6 +918,59 @@
       }
       joinButton.disabled = false;
     });
+  });
+
+  document.getElementById("leave-santa").addEventListener("click", async () => {
+    if (!supabase) return;
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+    const { data: event } = await supabase
+      .from("events")
+      .select("id")
+      .eq("status", "published")
+      .limit(1)
+      .maybeSingle();
+    if (!event) return;
+    const { data: finalized } = await supabase
+      .from("santa_assignments")
+      .select("id")
+      .eq("event_id", event.id)
+      .eq("finalized", true)
+      .limit(1);
+    if (finalized?.length) {
+      santaStatus.textContent = "Matching has been finalized; participation can no longer be changed.";
+      return;
+    }
+    const { error } = await supabase
+      .from("santa_participants")
+      .update({ active: false })
+      .eq("event_id", event.id)
+      .eq("user_id", user.id);
+    if (error) santaStatus.textContent = error.message;
+    else {
+      santaStatus.textContent = "You left this Secret Santa event.";
+      joinButton.textContent = "Join again";
+      document.getElementById("leave-santa").hidden = true;
+    }
+  });
+
+  document.getElementById("profile-form").addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!supabase) return;
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) {
+      document.getElementById("profile-notice").textContent = "Sign in to update your profile.";
+      return;
+    }
+    const form = new FormData(event.target);
+    const { error } = await supabase.rpc("update_act_profile", {
+      p_full_name: String(form.get("fullName")).trim(),
+      p_department: String(form.get("department")).trim(),
+      p_study_group: String(form.get("studyGroup")).trim(),
+      p_designation: form.get("designation")
+    });
+    document.getElementById("profile-notice").textContent =
+      error ? error.message : "Profile saved.";
   });
 
   document.getElementById("save-wishlist").addEventListener("click", () => {
@@ -925,6 +1027,18 @@
           body: { eventId, restart: false }
         });
         notice.textContent = error ? error.message : `Matching created: ${data?.assignmentsCreated || 0} assignments.`;
+        return;
+      }
+      if (button.dataset.action === "integrations") {
+        const { data, error } = await supabase
+          .from("integration_registry")
+          .select("display_name,connection_status,configuration_status,health_status")
+          .order("display_name");
+        notice.textContent = error
+          ? error.message
+          : (data || []).map(item =>
+              `${item.display_name}: ${item.connection_status} / ${item.configuration_status}`
+            ).join(" · ");
         return;
       }
       notice.textContent = `${button.closest(".card").querySelector("h3").textContent} workspace requires the corresponding Supabase-backed management view.`;

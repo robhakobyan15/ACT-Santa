@@ -18,6 +18,11 @@ assert.ok(hardening.includes("dress submissions owner edit pending"));
 assert.ok(hardening.includes("Matching is finalized and cannot be restarted"));
 assert.ok(hardening.includes("revoke insert, update, delete on public.user_roles"));
 
+const features = await readFile("supabase/migrations/20261217_003_act_santa_features.sql", "utf8");
+assert.ok(features.includes("secret santa recipient wishlists"));
+assert.ok(features.includes("secret santa recipient profile"));
+assert.ok(features.includes("integration_registry"));
+
 const functionSource = await readFile("supabase/functions/generate-secret-santa/index.ts", "utf8");
 assert.ok(functionSource.includes("generate_secret_santa"));
 assert.ok(functionSource.includes('p_finalize'));

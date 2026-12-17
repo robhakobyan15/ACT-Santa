@@ -5,7 +5,7 @@ on public.profiles for update
 using (id = auth.uid())
 with check (id = auth.uid());
 revoke update on public.profiles from authenticated;
-grant update (full_name, avatar_url, designation, department, study_group, preferences)
+grant update (full_name, avatar_url, department, study_group, preferences)
 on public.profiles to authenticated;
 
 alter table public.applications
