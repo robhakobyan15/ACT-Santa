@@ -497,6 +497,36 @@
       notice.textContent = "";
     }
     renderCatalog();
+    persistPicks();
+  }
+
+  async function persistPicks() {
+    if (!window.ACT_SUPABASE) return;
+    const { data: { user } } = await window.ACT_SUPABASE.auth.getUser();
+    if (!user) return;
+    const { data: event } = await window.ACT_SUPABASE
+      .from("events")
+      .select("id")
+      .eq("status", "published")
+      .limit(1)
+      .maybeSingle();
+    if (!event) return;
+    await window.ACT_SUPABASE
+      .from("dress_priorities")
+      .delete()
+      .eq("user_id", user.id)
+      .eq("event_id", event.id);
+    const rows = state.picks.map((costumeId, index) => ({
+      user_id: user.id,
+      event_id: event.id,
+      priority: index + 1,
+      catalog_slug: String(costumeId),
+      catalog_item_id: null
+    }));
+    if (rows.length) {
+      const { error } = await window.ACT_SUPABASE.from("dress_priorities").insert(rows);
+      if (error) $("#picks-notice").textContent = error.message;
+    }
   }
 
   function toggleFav(id) {
@@ -607,9 +637,37 @@
   $("#register-form").addEventListener("submit", (e) => {
     e.preventDefault();
     const name = String(new FormData(e.target).get("name") || "").trim();
-    $("#register-notice").textContent = state.role === "teacher"
-      ? `Thanks, ${name}. Your teacher registration is waiting for admin confirmation.`
-      : `Thanks, ${name}. You're registered for the Christmas Party (demo preview).`;
+    if (!window.ACT_SUPABASE) {
+      $("#register-notice").textContent = "Sign in with ACT ID before registering.";
+      return;
+    }
+    window.ACT_SUPABASE.auth.getUser().then(async ({ data: { user } }) => {
+      if (!user) {
+        $("#register-notice").textContent = "Sign in with ACT ID before registering.";
+        return;
+      }
+      const form = new FormData(e.target);
+      const { data: event } = await window.ACT_SUPABASE
+        .from("events")
+        .select("id")
+        .eq("status", "published")
+        .limit(1)
+        .maybeSingle();
+      if (!event) {
+        $("#register-notice").textContent = "Registration opens after an organizer publishes the event.";
+        return;
+      }
+      const { error } = await window.ACT_SUPABASE.from("event_registrations").upsert({
+        event_id: event.id,
+        user_id: user.id,
+        status: state.role === "teacher" ? "pending" : "confirmed"
+      }, { onConflict: "event_id,user_id" });
+      $("#register-notice").textContent = error
+        ? error.message
+        : state.role === "teacher"
+          ? `Thanks, ${name}. Your teacher registration is awaiting organizer approval.`
+          : `Thanks, ${name}. Your event registration is confirmed.`;
+    });
     e.target.reset();
   });
 
@@ -882,9 +940,18 @@
     log.insertAdjacentHTML("beforeend", `<div class="chat-line"><strong>You</strong> ${escapeHtml(message)}</div>`);
     input.value = "";
     try {
+      let authorization;
+      if (supabase) {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session?.access_token) authorization = `Bearer ${session.access_token}`;
+      }
+      if (!authorization) {
+        log.insertAdjacentHTML("beforeend", `<div class="chat-line"><strong>ACT AI</strong> Sign in with ACT ID before using the assistant.</div>`);
+        return;
+      }
       const response = await fetch("/.netlify/functions/ai-assistant", {
         method:"POST",
-        headers:{ "Content-Type":"application/json" },
+        headers:{ "Content-Type":"application/json", "Authorization":authorization },
         body:JSON.stringify({ message })
       });
       const payload = await response.json();

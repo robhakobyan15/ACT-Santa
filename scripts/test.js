@@ -13,7 +13,18 @@ assert.ok(migration.includes("check (giver_id <> recipient_id)"));
 assert.ok(migration.includes("unique(event_id, recipient_id)"));
 assert.ok(migration.includes("dress-submissions"));
 
+const hardening = await readFile("supabase/migrations/20261217_002_security_hardening.sql", "utf8");
+assert.ok(hardening.includes("dress submissions owner edit pending"));
+assert.ok(hardening.includes("Matching is finalized and cannot be restarted"));
+assert.ok(hardening.includes("revoke insert, update, delete on public.user_roles"));
+
 const functionSource = await readFile("supabase/functions/generate-secret-santa/index.ts", "utf8");
-assert.ok(functionSource.includes('["organizer", "admin"].includes(role.role)'));
+assert.ok(functionSource.includes("generate_secret_santa"));
+assert.ok(functionSource.includes('p_finalize'));
+
+const aiSource = await readFile("netlify/functions/ai-assistant.js", "utf8");
+assert.ok(aiSource.includes("export async function handler"));
+assert.ok(aiSource.includes("authorization"));
+assert.ok(aiSource.includes("10"));
 
 console.log("ACT Santa source tests passed.");
