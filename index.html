@@ -1295,19 +1295,22 @@
         return;
       }
       if (button.dataset.action === "integrations") {
-        const { data, error } = await supabase
-          .from("integration_registry")
-          .select("display_name,authentication_type,required_permissions,connection_status,configuration_status,health_status,last_checked_at")
-          .order("display_name");
-        if (error) {
-          notice.textContent = error.message;
-          return;
-        }
         const dialog = document.getElementById("admin-dialog");
         const content = document.getElementById("admin-dialog-content");
         document.getElementById("admin-dialog-title").textContent = "Integration Center";
-        content.innerHTML = `<table class="data-table"><thead><tr><th>Provider</th><th>Authentication</th><th>Permissions</th><th>Connection</th><th>Configuration</th><th>Health</th><th>Last check</th></tr></thead><tbody>${(data || []).map(item => `<tr><td>${escapeHtml(item.display_name)}</td><td>${escapeHtml(item.authentication_type)}</td><td>${escapeHtml((item.required_permissions || []).join(", "))}</td><td>${escapeHtml(item.connection_status)}</td><td>${escapeHtml(item.configuration_status)}</td><td>${escapeHtml(item.health_status)}</td><td>${escapeHtml(item.last_checked_at || "Never")}</td></tr>`).join("") || '<tr><td colspan="7">No integrations.</td></tr>'}</tbody></table>`;
         dialog.showModal();
+        content.textContent = "Checking ACT ID permissions and loading provider metadata...";
+        const { data: { session } } = await supabase.auth.getSession();
+        const response = await fetch("/.netlify/functions/integration-hub", {
+          headers: { Authorization: `Bearer ${session?.access_token || ""}` },
+          cache: "no-store"
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          content.textContent = payload.error || "Integration inventory could not be loaded.";
+          return;
+        }
+        renderIntegrationHub(content, payload.integrations || [], session?.access_token || "");
         return;
       }
       notice.textContent = `${button.closest(".card").querySelector("h3").textContent} workspace requires the corresponding Supabase-backed management view.`;
@@ -1316,6 +1319,86 @@
   document.getElementById("admin-dialog-close").addEventListener("click", () => {
     document.getElementById("admin-dialog").close();
   });
+
+  function renderIntegrationHub(content, integrations, accessToken) {
+    content.replaceChildren();
+    const intro = document.createElement("p");
+    intro.className = "notice";
+    intro.textContent = "Status separates backend configuration from live checks. Test Connection makes a harmless provider API request. Credential values are never shown.";
+    content.append(intro);
+
+    const grid = document.createElement("div");
+    grid.className = "admin-grid";
+    for (const integration of integrations) {
+      const card = document.createElement("article");
+      card.className = "card";
+      const title = document.createElement("h4");
+      title.textContent = integration.name;
+      card.append(title);
+      addDetail(card, "Status", integration.status.replaceAll("_", " "));
+      addDetail(card, "Configuration", integration.configured ? "Required values present" : `Needs: ${(integration.missingConfiguration || []).join(", ")}`);
+      addDetail(card, "Authentication", integration.authentication);
+      addDetail(card, "Permissions", (integration.scopes || []).join(", ") || "No API scopes");
+      addDetail(card, "Capabilities", (integration.capabilities || []).join(", "));
+      addDetail(card, "API", integration.apiVersion);
+      addDetail(card, "Owner", integration.owner);
+      addDetail(card, "Data", integration.dataClassification);
+      addDetail(card, "Last verified", integration.lastCheckedAt ? new Date(integration.lastCheckedAt).toLocaleString() : "Never");
+      const docs = document.createElement("a");
+      docs.href = integration.documentation;
+      docs.target = "_blank";
+      docs.rel = "noopener noreferrer";
+      docs.textContent = "Official documentation";
+      card.append(docs);
+      const result = document.createElement("p");
+      result.className = "notice";
+      result.setAttribute("role", "status");
+      const test = document.createElement("button");
+      test.className = "btn small ghost";
+      test.type = "button";
+      test.textContent = integration.enabled ? "Test Connection" : "API unavailable";
+      test.disabled = !integration.enabled;
+      test.dataset.integrationTest = integration.id;
+      card.append(test, result);
+      grid.append(card);
+    }
+    content.append(grid);
+    content.onclick = async event => {
+      const button = event.target.closest("[data-integration-test]");
+      if (!button) return;
+      const card = button.closest(".card");
+      const output = card.querySelector('[role="status"]');
+      button.disabled = true;
+      output.textContent = "Testing provider connection...";
+      try {
+        const response = await fetch("/.netlify/functions/integration-hub", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+          body: JSON.stringify({ action: "test-connection", provider: button.dataset.integrationTest }),
+          cache: "no-store"
+        });
+        const payload = await response.json().catch(() => ({}));
+        const check = payload.check;
+        output.textContent = check
+          ? `${check.status.replaceAll("_", " ")}: ${check.message}${check.details ? ` ${JSON.stringify(check.details)}` : ""}`
+          : payload.error || "Connection test failed.";
+        const statusLine = card.querySelector("p:nth-of-type(1)");
+        if (check?.status) statusLine.textContent = `Status: ${check.status.replaceAll("_", " ")}`;
+      } catch {
+        output.textContent = "Connection test could not reach the ACT OS backend.";
+      } finally {
+        button.disabled = false;
+      }
+    };
+  }
+
+  function addDetail(card, label, value) {
+    const line = document.createElement("p");
+    const strong = document.createElement("strong");
+    strong.textContent = `${label}: `;
+    line.append(strong, document.createTextNode(String(value || "Not available")));
+    card.append(line);
+  }
 
   document.getElementById("chat-form").addEventListener("submit", async (event) => {
     event.preventDefault();

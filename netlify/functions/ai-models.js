@@ -29,7 +29,7 @@ export async function handler(event) {
   if (!models.ok) return json(502, { error: "ACT AI model discovery failed." });
 
   const available = provider === "openai"
-    ? (models.data?.data || []).filter(model => typeof model.id === "string").map(model => ({
+    ? (models.data?.data || []).filter(model => isActiveOpenAIModel(model)).map(model => ({
         id: model.id,
         name: model.id,
         ownedBy: typeof model.owned_by === "string" ? model.owned_by : null
@@ -49,6 +49,13 @@ export async function handler(event) {
         .filter(model => model.id);
 
   return json(200, { provider, models: available });
+}
+
+function isActiveOpenAIModel(model) {
+  if (typeof model?.id !== "string") return false;
+  if (!model.shutdown_date) return true;
+  const shutdownTime = Date.parse(model.shutdown_date);
+  return Number.isFinite(shutdownTime) && shutdownTime > Date.now();
 }
 
 async function request(url, options) {

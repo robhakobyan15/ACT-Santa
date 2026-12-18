@@ -17,6 +17,11 @@ Updated 2026-12-18.
 - Tests cover mocked AI, authenticated model listing, Edge CORS/auth/payload handling, URL allowlisting, four registry manifests, and two app manifests.
 - Added a 32-assertion pgTAP regression file for matching behavior. It was not run because the environment has no `psql`, Supabase CLI, Deno, Docker, or active Supabase tools.
 - Official OpenAI documentation includes `gpt-6.2-sol` and `gpt-6.3-astra`; account access is not verified. Gemini model-list behavior is implemented from official metadata; no provider credentials were available for live checks.
+- Added the ACT OS Integration Hub adapter registry, backend admin authorization, read-only checks for Supabase/OpenAI/Gemini/GitHub/Netlify/ACT Santa health, normalized status reporting, and an admin Test Connection view. Portal and College remain external-link-only; Esports remains disabled pending owner/API confirmation.
+- Added local migration `20261218_007_integration_hub.sql` for honest initial states and administrator-only connection-check history. It is unapplied.
+- Added `supabase/tests/integration_hub.test.sql` for database role checks, RLS, function search path, audit writes, and status updates; pgTAP remains unrun without a database runtime.
+- Added the internal OpenAPI contract in `act-os/openapi.yaml` and mocked auth, provider status, rate-limit, missing-configuration, and secret-redaction tests.
+- After these changes `npm test`, `npm run build`, JavaScript syntax checks for the new hub, and `git diff --check` passed. Provider requests in tests are mocked; no provider was live-verified.
 
 ## Not verified
 
@@ -25,6 +30,7 @@ Updated 2026-12-18.
 - ACT Esports and ACT Santa production URLs.
 - Live OpenAI/Gemini credentials, model availability for the account, inference, usage, costs, or health.
 - External ACT services' APIs or SSO permissions.
+- Actual Netlify, GitHub, OpenAI, and Gemini credentials, target identities, and live API permissions/responses.
 
 ## Work still needed
 
@@ -33,6 +39,8 @@ Updated 2026-12-18.
 - Run pgTAP against an isolated database and verify migrations 001–006 against migration history. Do not apply production changes until reviewed and approved.
 - Complete and verify remaining admin operations and shared ACT OS services listed in `PRODUCT-REQUIREMENTS.md`.
 - Create and verify a Netlify preview before requesting production publication approval.
+- Configure backend-only `GITHUB_TOKEN`, `GITHUB_REPOSITORY`, `NETLIFY_AUTH_TOKEN`, and owner-confirmed `NETLIFY_SITE_ID`; prefer a repository-restricted GitHub App installation.
+- Review migration `007` and validate against an isolated database and production migration history before any deployment; then use the admin hub for authorized live checks.
 
 The local worktree is clean and the feature branch is committed. No database migration was applied and no deployment or preview was created.
 

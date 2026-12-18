@@ -1,0 +1,93 @@
+openapi: 3.1.0
+info:
+  title: ACT OS Integration Hub API
+  version: 1.0.0
+  description: >-
+    Authenticated, administrator-only integration inventory and harmless live connection checks.
+    Provider credentials are read only from backend environment variables and never returned.
+servers:
+  - url: https://{site}/.netlify/functions
+    description: Netlify Functions deployment
+    variables:
+      site:
+        default: example.invalid
+security:
+  - bearerAuth: []
+paths:
+  /integration-hub:
+    get:
+      operationId: listIntegrations
+      summary: List integration metadata and configuration presence
+      description: Does not contact external providers; status is configuration state plus the last recorded administrator check.
+      responses:
+        '200':
+          description: Integration inventory; never includes credential values.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [integrations]
+                properties:
+                  integrations:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Integration'
+        '401': { description: Missing or invalid ACT ID session }
+        '403': { description: Organizer or administrator role required }
+        '503': { description: Identity or role verification unavailable }
+    post:
+      operationId: testIntegrationConnection
+      summary: Run a harmless live provider request
+      description: Supports only the fixed test-connection action; this is not a general API proxy.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [action, provider]
+              properties:
+                action: { const: test-connection }
+                provider:
+                  type: string
+                  enum: [supabase, openai, gemini, github, netlify, act-santa]
+      responses:
+        '200': { description: Connection verified or provider is not configured }
+        '400': { description: Invalid request }
+        '401': { description: Missing or invalid ACT ID session }
+        '403': { description: Organizer or administrator role required }
+        '404': { description: Unknown provider }
+        '409': { description: Provider does not offer an authorized API check }
+        '429': { description: Provider rate limited the check }
+        '502': { description: Provider returned an error }
+        '503': { description: Identity or role verification unavailable }
+        '504': { description: Provider check timed out }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: Supabase JWT
+  schemas:
+    Integration:
+      type: object
+      required: [id, name, enabled, status, configured, missingConfiguration, credentials, authentication, scopes, capabilities, apiVersion, documentation, dataClassification, owner, lastCheckedAt]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        enabled: { type: boolean }
+        status:
+          type: string
+          enum: [not_configured, awaiting_authorization, connected, healthy, degraded, rate_limited, permission_denied, authentication_expired, error, disabled]
+        configured: { type: boolean }
+        missingConfiguration: { type: array, items: { type: string } }
+        credentials: { type: array, items: { type: string } }
+        authentication: { type: string }
+        scopes: { type: array, items: { type: string } }
+        capabilities: { type: array, items: { type: string } }
+        apiVersion: { type: string }
+        documentation: { type: string, format: uri }
+        dataClassification: { type: string }
+        owner: { type: string }
+        lastCheckedAt: { type: [string, 'null'], format: date-time }

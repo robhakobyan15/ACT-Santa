@@ -30,7 +30,10 @@ try {
     }
     assert.equal(String(url), "https://api.openai.com/v1/models");
     assert.equal(options.headers.Authorization, "Bearer openai-private-test-key");
-    return new Response(JSON.stringify({ data: [{ id: "gpt-account-model", owned_by: "test-org" }] }), { status: 200 });
+    return new Response(JSON.stringify({ data: [
+      { id: "gpt-account-model", owned_by: "test-org" },
+      { id: "retired-model", shutdown_date: "2026-10-23" }
+    ] }), { status: 200 });
   };
   const openai = await handler(event());
   assert.equal(openai.statusCode, 200);

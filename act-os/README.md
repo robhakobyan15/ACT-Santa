@@ -17,3 +17,7 @@ Run `npm ci` and `npm test`, or run `npm run validate:registry`. Ajv validates e
 5. Ask an ACT OS maintainer to review app identity and requested permissions before publication.
 
 The example uses reserved `.invalid` domains and is not an operational service.
+
+## Integration Hub API
+
+The authenticated backend contract is in `openapi.yaml`. `GET /.netlify/functions/integration-hub` reports configuration presence without contacting external services. `POST` supports only `action: test-connection` for fixed adapters and performs one harmless, read-only request. Both operations require an ACT ID organizer/admin role verified server-side. Provider credentials remain in Netlify backend environment. Mock tests do not count as live provider verification.

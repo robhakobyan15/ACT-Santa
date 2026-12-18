@@ -11,3 +11,7 @@ Add a versioned application manifest schema and registry status record as ground
 ## 2026-12-17 — Keep production state unknown without provider access
 
 No Supabase or Netlify administrative integration was available in this session. Local SQL files are not evidence of applied production migrations; document those statuses as unverified.
+
+## 2026-12-18 — Integration checks use fixed backend adapters
+
+The Integration Hub exposes only documented, fixed read-only provider checks through a Netlify function. Browser requests cannot select arbitrary URLs. The function validates the ACT ID session and organizer/admin role server-side. Credential presence and live connection health stay separate. Portal and College remain external links until owners authorize documented APIs.
