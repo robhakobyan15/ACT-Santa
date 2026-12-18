@@ -4,6 +4,12 @@ Updated 2026-12-18.
 
 ## Verified this session
 
+- Follow-up security hardening keeps `SUPABASE_SERVICE_ROLE_KEY` out of Netlify. Netlify now sends the organizer's ACT ID bearer session and a minimal check result to the new `record-integration-check` Supabase Edge Function. The function validates the JWT, reads the organizer/admin role with Supabase Edge-only service credentials, derives the actor ID itself, and calls the service-role-only database RPC.
+- Added explicit JWT gateway verification for the new audit Edge Function and mocked checks for session validation, role rejection, payload validation, and server-derived actor attribution. Netlify tests verify it forwards only the caller session/public anon key.
+- Updated `.env.example`, `INTEGRATIONS.md`, and the admin status text to describe the reduced credential scope. No production Supabase function was deployed and no migration was applied.
+- After this change `npm test`, `npm run build`, `npm run validate:openapi`, JavaScript syntax checks, and `git diff --check` passed. The new Edge Function was exercised only with mocks; no provider or database connection was live-verified.
+- Current publication state remains blocked: shell GitHub authentication is unavailable, GitHub MCP write operations previously returned 403, no remote feature branch or PR exists, and no CI run covers local commits. Production Supabase, Netlify, OAuth, and provider configuration remain unverified.
+
 - Preserved the existing uncommitted tree in a safety stash, created `feat/act-santa-phase1-hardening` from the verified development HEAD `52c695744a998d3b3a1c7ef9dfed5c98b6697b1c`, and restored the worktree changes. The safety stash is retained.
 - Committed the implementation as `f1acdb5` (`Harden Secret Santa matching and ACT OS registry`) and the verification record as `e18aa7a`.
 - GitHub repository metadata and remote refs were checked. The development branch is at `52c6957…`; `main` is at `bbcb4d935c61d1834b23f224fdbf5731818dbb1e`.

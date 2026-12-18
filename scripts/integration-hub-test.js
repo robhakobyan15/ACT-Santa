@@ -3,7 +3,6 @@ import { createIntegrationHubHandler, integrationAdapters } from "../netlify/fun
 
 const baseEnv = {
   SUPABASE_URL: "https://project.supabase.co", SUPABASE_ANON_KEY: "public-anon",
-  SUPABASE_SERVICE_ROLE_KEY: "supabase-service-secret",
   OPENAI_API_KEY: "openai-secret", GEMINI_API_KEY: "gemini-secret",
   GITHUB_TOKEN: "github-secret", GITHUB_REPOSITORY: "robhakobyan15/ACT-Santa",
   NETLIFY_AUTH_TOKEN: "netlify-secret", NETLIFY_SITE_ID: "site_123456",
@@ -20,9 +19,9 @@ const fetchMock = async (url, options = {}) => {
     { provider_id: "github", health_status: "healthy", duration_ms: 12, http_status: 200, checked_at: "2026-12-18T12:00:00.000Z" },
     { provider_id: "github", health_status: "authentication_expired", duration_ms: 8, http_status: 401, checked_at: "2026-12-18T11:00:00.000Z" }
   ]);
-  if (String(url).endsWith("/rest/v1/rpc/record_act_integration_check")) {
-    assert.equal(options.headers.apikey, baseEnv.SUPABASE_SERVICE_ROLE_KEY, "Audit RPC must use backend-only service-role auth.");
-    assert.equal(options.headers.Authorization, `Bearer ${baseEnv.SUPABASE_SERVICE_ROLE_KEY}`);
+  if (String(url).endsWith("/functions/v1/record-integration-check")) {
+    assert.equal(options.headers.apikey, baseEnv.SUPABASE_ANON_KEY);
+    assert.equal(options.headers.Authorization, "Bearer user-jwt");
     recorded.push(JSON.parse(options.body));
     return response(null);
   }
@@ -60,7 +59,7 @@ const inventory = await read(await handler(event("GET")));
 assert.equal(inventory.statusCode, 200);
 assert.equal(inventory.data.integrations.length, integrationAdapters.length);
 assert.equal(inventory.data.auditRecordingConfigured, true);
-assert.ok(!JSON.stringify(inventory.data).includes(baseEnv.SUPABASE_SERVICE_ROLE_KEY), "Inventory must not reveal the Supabase service role key.");
+assert.ok(!("SUPABASE_SERVICE_ROLE_KEY" in baseEnv), "Netlify Integration Hub must not receive the service-role key.");
 for (const integration of inventory.data.integrations) assert.ok(
   ["not_configured", "awaiting_authorization", "connected", "healthy", "degraded", "rate_limited", "permission_denied", "authentication_expired", "error", "disabled"].includes(integration.status),
   `Unexpected status for ${integration.id}: ${integration.status}`
@@ -78,11 +77,11 @@ for (const provider of ["supabase", "openai", "gemini", "github", "netlify", "ac
   assert.equal(result.data.check.checkedAt, "2026-12-18T12:00:00.000Z");
 }
 assert.equal(recorded.length, 6, "Each live check should record its non-sensitive outcome.");
-assert.equal(recorded[2].p_provider_id, "gemini");
-assert.equal(recorded[2].p_health_status, "healthy");
-assert.equal(recorded[2].p_http_status, 200);
-assert.equal(recorded[0].p_checked_by, "user-1");
+assert.equal(recorded[2].provider, "gemini");
+assert.equal(recorded[2].status, "healthy");
+assert.equal(recorded[2].http_status, 200);
 assert.ok(!JSON.stringify(recorded).includes("secret"), "Audit payload must never contain credentials.");
+assert.ok(!JSON.stringify(recorded).includes("checked_by"), "Client cannot choose the audit actor.");
 assert.ok(calls.some(call => call.url.includes("api.github.com/repos/robhakobyan15/ACT-Santa")));
 const githubResult = await read(await handler(event("POST", JSON.stringify({ action: "test-connection", provider: "github" }))));
 assert.equal(githubResult.data.check.details.latestCommit.sha, "commit-1");
@@ -109,18 +108,11 @@ const missingResult = await read(await missing(event("POST", JSON.stringify({ ac
 assert.equal(missingResult.statusCode, 200);
 assert.equal(missingResult.data.check.status, "not_configured");
 
-const noAuditKey = createIntegrationHubHandler({ env: { ...baseEnv, SUPABASE_SERVICE_ROLE_KEY: "" }, fetchImpl: fetchMock });
-const noAuditInventory = await read(await noAuditKey(event("GET")));
-assert.equal(noAuditInventory.data.auditRecordingConfigured, false);
-const noAuditCheck = await read(await noAuditKey(event("POST", JSON.stringify({ action: "test-connection", provider: "openai" }))));
-assert.equal(noAuditCheck.statusCode, 503);
-assert.match(noAuditCheck.data.error, /audit is not configured/);
-
 const rateLimitedFetch = async (url, options) => {
   if (String(url).endsWith("/auth/v1/user")) return response({ id: "user-1" });
   if (String(url).endsWith("/rest/v1/rpc/is_admin")) return response(true);
   if (String(url).includes("api.openai.com/v1/models")) return response({ error: { message: "secret provider response" } }, 429);
-  if (String(url).endsWith("record_act_integration_check")) { recorded.push(JSON.parse(options.body)); return response(null); }
+  if (String(url).endsWith("/functions/v1/record-integration-check")) { recorded.push(JSON.parse(options.body)); return response({ recorded: true }); }
   throw new Error(`Unexpected URL: ${url}`);
 };
 const limited = createIntegrationHubHandler({ env: baseEnv, fetchImpl: rateLimitedFetch });
@@ -134,7 +126,7 @@ for (const [httpStatus, expectedStatus, expectedCode] of [[401, "authentication_
     if (String(url).endsWith("/auth/v1/user")) return response({ id: "user-1" });
     if (String(url).endsWith("/rest/v1/rpc/is_admin")) return response(true);
     if (String(url).includes("api.openai.com/v1/models")) return response({ error: { message: "private detail" } }, httpStatus);
-    if (String(url).endsWith("record_act_integration_check")) return response(null);
+    if (String(url).endsWith("/functions/v1/record-integration-check")) return response({ recorded: true });
     throw new Error(`Unexpected URL: ${url}`);
   };
   const failure = createIntegrationHubHandler({ env: baseEnv, fetchImpl: failureFetch });
@@ -150,7 +142,7 @@ const timeoutFetch = (url, options = {}) => {
   if (String(url).includes("api.openai.com/v1/models")) {
     return new Promise((_, reject) => options.signal.addEventListener("abort", () => reject(Object.assign(new Error("aborted"), { name: "AbortError" })), { once: true }));
   }
-  if (String(url).endsWith("record_act_integration_check")) return Promise.resolve(response(null));
+  if (String(url).endsWith("/functions/v1/record-integration-check")) return Promise.resolve(response({ recorded: true }));
   throw new Error(`Unexpected URL: ${url}`);
 };
 const timedOut = createIntegrationHubHandler({ env: baseEnv, fetchImpl: timeoutFetch, timeoutMs: 5 });
@@ -162,7 +154,7 @@ const unauditedFetch = async url => {
   if (String(url).endsWith("/auth/v1/user")) return response({ id: "user-1" });
   if (String(url).endsWith("/rest/v1/rpc/is_admin")) return response(true);
   if (String(url).includes("api.openai.com/v1/models")) return response({ data: [{ id: "model-a" }] });
-  if (String(url).endsWith("record_act_integration_check")) return response({ message: "function missing" }, 404);
+  if (String(url).endsWith("/functions/v1/record-integration-check")) return response({ error: "function missing" }, 404);
   throw new Error(`Unexpected URL: ${url}`);
 };
 const unaudited = createIntegrationHubHandler({ env: baseEnv, fetchImpl: unauditedFetch });

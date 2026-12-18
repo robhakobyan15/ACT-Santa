@@ -35,7 +35,7 @@ Updated 2026-12-18. “Connected” means an actual authorized provider call suc
 | --- | --- | --- |
 | `SUPABASE_URL` | Public Supabase client config, AI proxy, and Secret Santa Edge Function | Netlify build/server config and Supabase Edge Function environment |
 | `SUPABASE_ANON_KEY` | Public browser client and authenticated server-side user operations | Netlify environment; build emits only the public anon key into `dist`; Supabase Edge Function environment |
-| `SUPABASE_SERVICE_ROLE_KEY` | Supabase Edge Function organizer lookup; Netlify Integration Hub audit RPC only | Backend-only secret in Supabase Edge Function and Netlify Function runtime scopes; never in browser/build variables |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase Edge Function organizer lookup; Supabase Edge Function audit RPC | Backend-only secret in Supabase Edge Function scope; never in Netlify, browser, or build variables |
 | `ACT_APP_ORIGINS` | Exact origin allowlist for Secret Santa Edge Function CORS | Supabase Edge Function secret/config, comma-separated HTTPS origins |
 | `OPENAI_API_KEY` | OpenAI Responses API from Netlify Function | Netlify server environment |
 | `GEMINI_API_KEY` | Gemini GenerateContent API from Netlify Function | Netlify server environment |
@@ -55,11 +55,11 @@ Updated 2026-12-18. “Connected” means an actual authorized provider call suc
 - `GET /.netlify/functions/integration-hub`: requires an ACT ID bearer session and organizer/admin role; returns fixed provider metadata and credential-name presence only. It does not contact providers.
 - `POST /.netlify/functions/integration-hub` with `{"action":"test-connection","provider":"..."}` allows only fixed provider adapters and one read-only request. It is not an arbitrary URL proxy.
 - Live-check adapters: Supabase `/auth/v1/user`, OpenAI `GET /v1/models`, Gemini `GET /v1beta/models`, GitHub repository/branch/commit-status/pull-request/Actions-run/deployment-metadata reads, Netlify `GET /api/v1/sites/{site_id}` plus `GET /api/v1/sites/{site_id}/deploys`, and ACT Santa same-site `/.netlify/functions/health`. Gemini model metadata is filtered for `generateContent` support.
-- Provider credentials are never returned. Normalized status, duration, and HTTP status are recorded through `record_act_integration_check`; provider bodies and secret values are not persisted. A live check surfaces a 503 if the audit record cannot be saved.
-- `GITHUB_TOKEN`, `GITHUB_REPOSITORY`, `NETLIFY_AUTH_TOKEN`, `NETLIFY_SITE_ID`, and `SUPABASE_SERVICE_ROLE_KEY` are backend environment variables. Configure them in Netlify Function scope, not browser/build variables or source control.
+- Provider credentials are never returned. Normalized status, duration, and HTTP status are sent to the authenticated `record-integration-check` Supabase Edge Function and recorded through `record_act_integration_check`; provider bodies and secret values are not persisted. A live check surfaces a 503 if the audit record cannot be saved.
+- `GITHUB_TOKEN`, `GITHUB_REPOSITORY`, `NETLIFY_AUTH_TOKEN`, and `NETLIFY_SITE_ID` are Netlify Function environment variables. `SUPABASE_SERVICE_ROLE_KEY` belongs only in Supabase Edge Function scope.
 - Tests are mocked only; no provider is `CONNECTED` or `LIVE VERIFIED` in the target accounts.
-- `SUPABASE_SERVICE_ROLE_KEY` is required in Netlify Function runtime to enable Test Connection. The admin page disables checks when this backend-only audit writer is absent, and the server rejects provider checks before making external requests.
-- `record_act_integration_check` is executable only by Supabase `service_role`; the provided actor ID must still have an organizer/admin role. Authenticated users cannot write audit rows or integration registry metadata directly.
+- Netlify calls the audit Edge Function using the caller session and public anon key. The service-role key stays in Supabase Edge Function secrets.
+- `record-integration-check` validates the caller's ACT ID session and organizer/admin role server-side. It does not accept an actor ID from the client. `record_act_integration_check` is executable only by Supabase `service_role`, and verifies the actor's role before writing. Authenticated users cannot write audit rows or integration registry metadata directly.
 
 ## GitHub Actions status
 

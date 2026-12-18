@@ -4,3 +4,6 @@ project_id = "egzjctpfrwxoaapggglc"
 # before privileged work. Keeping this gateway check off lets preflight requests reach it.
 [functions.generate-secret-santa]
 verify_jwt = false
+
+[functions.record-integration-check]
+verify_jwt = true

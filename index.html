@@ -1326,7 +1326,7 @@
     intro.className = "notice";
     intro.textContent = auditRecordingConfigured
       ? "Status separates backend configuration from live checks. Test Connection makes a harmless provider API request. Credential values are never shown."
-      : "Connection tests are disabled because the backend audit writer is not configured. Set SUPABASE_SERVICE_ROLE_KEY in Netlify Function environment variables; its value is never shown.";
+      : "Connection tests are disabled because the backend audit writer is not configured. Configure the project URL and anon key; privileged audit credentials stay in Supabase Edge Functions.";
     content.append(intro);
 
     const grid = document.createElement("div");

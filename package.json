@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.js",
-    "test": "node scripts/test.js && node scripts/ai-integration-test.js && node scripts/ai-models-test.js && node scripts/secret-santa-edge-test.js && node scripts/application-url-test.js && node scripts/integration-hub-test.js && node scripts/validate-registry.js",
+    "test": "node scripts/test.js && node scripts/ai-integration-test.js && node scripts/ai-models-test.js && node scripts/secret-santa-edge-test.js && node scripts/application-url-test.js && node scripts/integration-hub-test.js && node scripts/integration-audit-edge-test.js && node scripts/validate-registry.js",
     "validate:openapi": "redocly lint act-os/openapi.yaml",
     "validate:registry": "node scripts/validate-registry.js"
   },

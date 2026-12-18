@@ -217,7 +217,7 @@ export function createIntegrationHubHandler({ env = process.env, fetchImpl = fet
         loadCheckHistory(fetchImpl, env, authorization, timeoutMs)
       ]);
       return json(200, {
-        auditRecordingConfigured: Boolean(env.SUPABASE_SERVICE_ROLE_KEY),
+        auditRecordingConfigured: Boolean(env.SUPABASE_URL && env.SUPABASE_ANON_KEY),
         integrations: integrationAdapters.map(adapter => describe(adapter, env, { ...records[adapter.id], ...history[adapter.id] }))
       });
     }
@@ -231,11 +231,11 @@ export function createIntegrationHubHandler({ env = process.env, fetchImpl = fet
     const adapter = integrationAdapters.find(item => item.id === body.provider);
     if (!adapter) return json(404, { error: "Integration provider not found." });
     if (!adapter.enabled) return json(409, { error: "This provider is disabled until an authorized API is available." });
-    if (!env.SUPABASE_SERVICE_ROLE_KEY) return json(503, { error: "Integration audit is not configured; provider checks are disabled." });
+    if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) return json(503, { error: "Integration audit is not configured; provider checks are disabled." });
     const config = adapter.validateConfiguration(env);
     if (!config.configured) {
       const checkedAt = now().toISOString();
-      const saved = await recordCheck(fetchImpl, env, { provider: adapter.id, status: "not_configured", durationMs: 0, httpStatus: null, checkedAt, checkedBy: identity.result.data.id }, timeoutMs);
+      const saved = await recordCheck(fetchImpl, env, authorization, { provider: adapter.id, status: "not_configured", durationMs: 0, httpStatus: null }, timeoutMs);
       const check = { provider: adapter.id, status: "not_configured", checkedAt, durationMs: 0, message: `Missing backend configuration: ${config.missing.join(", ")}.` };
       if (!saved) return json(503, { error: "Configuration was checked, but ACT OS could not save the check record. Apply migration 007 and retry.", check });
       return json(200, { integration: describe(adapter, env, { ...check, health_status: check.status, last_checked_at: checkedAt }), check });
@@ -255,7 +255,7 @@ export function createIntegrationHubHandler({ env = process.env, fetchImpl = fet
       message: outcome.error ? failureMessage(state) : "Connection verified with a live provider request.",
       details: outcome.error ? undefined : outcome.data
     };
-    const saved = await recordCheck(fetchImpl, env, { provider: adapter.id, status: state, durationMs, httpStatus: outcome.error?.status ?? 200, checkedAt, checkedBy: identity.result.data.id }, timeoutMs);
+    const saved = await recordCheck(fetchImpl, env, authorization, { provider: adapter.id, status: state, durationMs, httpStatus: outcome.error?.status ?? 200 }, timeoutMs);
     if (!saved) return json(503, { error: "Provider check completed, but ACT OS could not save the audit record. Apply migration 007 and retry.", check: result });
     return json(outcome.error ? statusCode(state) : 200, { integration: describe(adapter, env, { ...result, health_status: state, last_checked_at: checkedAt }), check: result });
   };
@@ -335,14 +335,10 @@ async function loadCheckHistory(fetchImpl, env, authorization, timeoutMs) {
   return history;
 }
 
-async function recordCheck(fetchImpl, env, check, timeoutMs) {
-  if (!env.SUPABASE_SERVICE_ROLE_KEY) return false;
-  const result = await safeRequest(fetchImpl, `${trimSlash(env.SUPABASE_URL)}/rest/v1/rpc/record_act_integration_check`, {
-    method: "POST", headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      p_provider_id: check.provider, p_health_status: check.status, p_duration_ms: check.durationMs,
-      p_http_status: check.httpStatus, p_checked_by: check.checkedBy
-    })
+async function recordCheck(fetchImpl, env, authorization, check, timeoutMs) {
+  const result = await safeRequest(fetchImpl, `${trimSlash(env.SUPABASE_URL)}/functions/v1/record-integration-check`, {
+    method: "POST", headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: authorization, "Content-Type": "application/json" },
+    body: JSON.stringify({ provider: check.provider, status: check.status, duration_ms: check.durationMs, http_status: check.httpStatus })
   }, timeoutMs);
   return Boolean(result.result?.ok);
 }
