@@ -24,6 +24,7 @@ Updated 2026-12-18.
 - After these changes `npm test`, `npm run build`, JavaScript syntax checks for the new hub, and `git diff --check` passed. Provider requests in tests are mocked; no provider was live-verified.
 - Committed this phase as `fe6cb19` (`Add ACT OS integration hub`) on `feat/act-santa-phase1-hardening`; the worktree is clean. GitHub metadata currently reports push permission, but shell `git push` still fails because no shell credential is configured. No remote branch or PR was created.
 - Follow-up `2ec134b` requires each attempted provider/configuration check to be persisted to the administrator-only audit table before the UI reports completion; tests cover missing audit persistence and status normalization.
+- Netlify adapter follow-up `e215dc6` reads site metadata and the five most recent deploy states via documented read-only endpoints; it does not trigger deployments or inspect build logs.
 
 ## Not verified
 
