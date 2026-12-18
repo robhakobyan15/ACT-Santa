@@ -9,6 +9,7 @@ Updated 2026-12-18.
 - Updated `.env.example`, `INTEGRATIONS.md`, and the admin status text to describe the reduced credential scope. No production Supabase function was deployed and no migration was applied.
 - After this change `npm test`, `npm run build`, `npm run validate:openapi`, JavaScript syntax checks, and `git diff --check` passed. The new Edge Function was exercised only with mocks; no provider or database connection was live-verified.
 - Current publication state remains blocked: shell GitHub authentication is unavailable, GitHub MCP write operations previously returned 403, no remote feature branch or PR exists, and no CI run covers local commits. Production Supabase, Netlify, OAuth, and provider configuration remain unverified.
+- Latest local commit is `cd92e3342f556f198ffda2d59c6c2c60afea0e7c`; the branch is 15 commits ahead of the last fetched `origin/main` (`bbcb4d935c61d1834b23f224fdbf5731818dbb1e`). The worktree is clean and the branch remains unpublished.
 
 - Preserved the existing uncommitted tree in a safety stash, created `feat/act-santa-phase1-hardening` from the verified development HEAD `52c695744a998d3b3a1c7ef9dfed5c98b6697b1c`, and restored the worktree changes. The safety stash is retained.
 - Committed the implementation as `f1acdb5` (`Harden Secret Santa matching and ACT OS registry`) and the verification record as `e18aa7a`.
@@ -35,7 +36,7 @@ Updated 2026-12-18.
 - CI now validates OpenAPI using pinned Redocly CLI, runs for `feat/**` pushes and PRs, and syntax-checks all JavaScript function files. Added `npm run validate:openapi`.
 - Security review tightened migration 007: authenticated users cannot read integration audit or registry metadata and cannot directly write either table. Only the service-role audit RPC can update status, and it verifies the attributed user still has organizer/admin role.
 - `npm ci` completed with 0 vulnerabilities. `npm test`, `npm run build`, `npm run validate:openapi`, JavaScript checks, GitHub Actions YAML parsing, `npm audit --audit-level=high`, and `git diff --check` passed. Provider tests use mocks.
-- GitHub remote audit: fetched `main` remains `bbcb4d935c61d1834b23f224fdbf5731818dbb1e`; local branch is 10 commits ahead. No matching remote branch or open PR. `gh` is absent, shell push fails for missing credentials, and GitHub MCP cannot find local HEAD `86bc88c…` (HTTP 422). No GitHub Actions run exists for these local commits.
+- GitHub remote audit at that point: fetched `main` was `bbcb4d935c61d1834b23f224fdbf5731818dbb1e`; the branch has since advanced beyond the then-reported 10 commits ahead. No matching remote branch or open PR. `gh` is absent, shell push fails for missing credentials, and GitHub MCP cannot find local HEAD `86bc88c…` (HTTP 422). No GitHub Actions run exists for these local commits.
 - GitHub MCP verified `ACT Santa CI` is active on remote `main`; no push-triggered run was returned for main. Rulesets list is empty; branch-protection read is forbidden (HTTP 403), so protections remain unknown.
 - Committed the final hardening/CI phase as `d586b7f` (`Harden integration audits and CI validation`). The local working tree is clean. GitHub remains unpublished and CI has not run remotely.
 
