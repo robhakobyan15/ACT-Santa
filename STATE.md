@@ -30,6 +30,7 @@ Updated 2026-12-18.
 - Security review tightened migration 007: authenticated users cannot read integration audit or registry metadata and cannot directly write either table. Only the service-role audit RPC can update status, and it verifies the attributed user still has organizer/admin role.
 - `npm ci` completed with 0 vulnerabilities. `npm test`, `npm run build`, `npm run validate:openapi`, JavaScript checks, GitHub Actions YAML parsing, `npm audit --audit-level=high`, and `git diff --check` passed. Provider tests use mocks.
 - GitHub remote audit: fetched `main` remains `bbcb4d935c61d1834b23f224fdbf5731818dbb1e`; local branch is 10 commits ahead. No matching remote branch or open PR. `gh` is absent, shell push fails for missing credentials, and GitHub MCP cannot find local HEAD `86bc88c…` (HTTP 422). No GitHub Actions run exists for these local commits.
+- GitHub MCP verified `ACT Santa CI` is active on remote `main`; no push-triggered run was returned for main. Rulesets list is empty; branch-protection read is forbidden (HTTP 403), so protections remain unknown.
 - Committed the final hardening/CI phase as `d586b7f` (`Harden integration audits and CI validation`). The local working tree is clean. GitHub remains unpublished and CI has not run remotely.
 
 ## Not verified
