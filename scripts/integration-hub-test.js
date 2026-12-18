@@ -3,6 +3,7 @@ import { createIntegrationHubHandler, integrationAdapters } from "../netlify/fun
 
 const baseEnv = {
   SUPABASE_URL: "https://project.supabase.co", SUPABASE_ANON_KEY: "public-anon",
+  SUPABASE_SERVICE_ROLE_KEY: "supabase-service-secret",
   OPENAI_API_KEY: "openai-secret", GEMINI_API_KEY: "gemini-secret",
   GITHUB_TOKEN: "github-secret", GITHUB_REPOSITORY: "robhakobyan15/ACT-Santa",
   NETLIFY_AUTH_TOKEN: "netlify-secret", NETLIFY_SITE_ID: "site_123456",
@@ -15,7 +16,13 @@ const fetchMock = async (url, options = {}) => {
   if (String(url).endsWith("/auth/v1/user")) return response({ id: "user-1" });
   if (String(url).endsWith("/rest/v1/rpc/is_admin")) return response(true);
   if (String(url).includes("/rest/v1/integration_registry?")) return response([{ provider_id: "github", health_status: "unknown", last_checked_at: null }]);
+  if (String(url).includes("/rest/v1/integration_checks?")) return response([
+    { provider_id: "github", health_status: "healthy", duration_ms: 12, http_status: 200, checked_at: "2026-12-18T12:00:00.000Z" },
+    { provider_id: "github", health_status: "authentication_expired", duration_ms: 8, http_status: 401, checked_at: "2026-12-18T11:00:00.000Z" }
+  ]);
   if (String(url).endsWith("/rest/v1/rpc/record_act_integration_check")) {
+    assert.equal(options.headers.apikey, baseEnv.SUPABASE_SERVICE_ROLE_KEY, "Audit RPC must use backend-only service-role auth.");
+    assert.equal(options.headers.Authorization, `Bearer ${baseEnv.SUPABASE_SERVICE_ROLE_KEY}`);
     recorded.push(JSON.parse(options.body));
     return response(null);
   }
@@ -24,7 +31,20 @@ const fetchMock = async (url, options = {}) => {
     { name: "models/generate", supportedGenerationMethods: ["generateContent"] },
     { name: "models/embed", supportedGenerationMethods: ["embedContent"] }
   ] });
-  if (String(url) === "https://api.github.com/repos/robhakobyan15/ACT-Santa") return response({ full_name: "robhakobyan15/ACT-Santa", default_branch: "main", permissions: { pull: true, push: false, admin: false } });
+  if (String(url) === "https://api.github.com/repos/robhakobyan15/ACT-Santa") return response({ full_name: "robhakobyan15/ACT-Santa", default_branch: "main", visibility: "public", permissions: { pull: true, push: false, admin: false } });
+  if (String(url) === "https://api.github.com/repos/robhakobyan15/ACT-Santa/branches/main") return response({
+    commit: { sha: "commit-1", commit: { message: "Latest change", committer: { date: "2026-12-18T11:00:00Z" } } }
+  });
+  if (String(url) === "https://api.github.com/repos/robhakobyan15/ACT-Santa/commits/commit-1/status") return response({ state: "success", total_count: 1 });
+  if (String(url) === "https://api.github.com/repos/robhakobyan15/ACT-Santa/pulls?state=all&per_page=10") return response([
+    { number: 3, title: "Draft integration work", state: "open", draft: true, head: { ref: "feat/integrations" }, updated_at: "2026-12-18T11:00:00Z" }
+  ]);
+  if (String(url) === "https://api.github.com/repos/robhakobyan15/ACT-Santa/actions/runs?per_page=10") return response({
+    workflow_runs: [{ name: "ACT Santa CI", head_branch: "main", status: "completed", conclusion: "success", html_url: "https://github.com/robhakobyan15/ACT-Santa/actions/runs/123", updated_at: "2026-12-18T11:00:00Z" }]
+  });
+  if (String(url) === "https://api.github.com/repos/robhakobyan15/ACT-Santa/deployments?per_page=5") return response([
+    { id: 8, environment: "production", ref: "main", created_at: "2026-12-18T11:00:00Z" }
+  ]);
   if (String(url) === "https://api.netlify.com/api/v1/sites/site_123456") return response({ id: "site_123456", name: "act-santa-preview", ssl_url: "https://preview.example.net" });
   if (String(url) === "https://api.netlify.com/api/v1/sites/site_123456/deploys?per_page=5") return response([
     { id: "deploy-1", state: "ready", context: "deploy-preview", created_at: "2026-12-18T11:00:00Z", deploy_ssl_url: "https://deploy-preview.example.net" }
@@ -39,11 +59,15 @@ const read = async result => ({ ...result, data: JSON.parse(result.body) });
 const inventory = await read(await handler(event("GET")));
 assert.equal(inventory.statusCode, 200);
 assert.equal(inventory.data.integrations.length, integrationAdapters.length);
+assert.equal(inventory.data.auditRecordingConfigured, true);
+assert.ok(!JSON.stringify(inventory.data).includes(baseEnv.SUPABASE_SERVICE_ROLE_KEY), "Inventory must not reveal the Supabase service role key.");
 for (const integration of inventory.data.integrations) assert.ok(
   ["not_configured", "awaiting_authorization", "connected", "healthy", "degraded", "rate_limited", "permission_denied", "authentication_expired", "error", "disabled"].includes(integration.status),
   `Unexpected status for ${integration.id}: ${integration.status}`
 );
-assert.equal(inventory.data.integrations.find(item => item.id === "github").status, "awaiting_authorization");
+assert.equal(inventory.data.integrations.find(item => item.id === "github").status, "healthy");
+assert.equal(inventory.data.integrations.find(item => item.id === "github").lastSuccessfulCheckAt, "2026-12-18T12:00:00.000Z");
+assert.equal(inventory.data.integrations.find(item => item.id === "github").lastFailedCheckAt, "2026-12-18T11:00:00.000Z");
 assert.deepEqual(inventory.data.integrations.find(item => item.id === "act-portal").missingConfiguration, ["owner-authorized API documentation"]);
 assert.ok(!JSON.stringify(inventory.data).includes("openai-secret"), "Inventory must not reveal credentials.");
 
@@ -57,8 +81,15 @@ assert.equal(recorded.length, 6, "Each live check should record its non-sensitiv
 assert.equal(recorded[2].p_provider_id, "gemini");
 assert.equal(recorded[2].p_health_status, "healthy");
 assert.equal(recorded[2].p_http_status, 200);
+assert.equal(recorded[0].p_checked_by, "user-1");
 assert.ok(!JSON.stringify(recorded).includes("secret"), "Audit payload must never contain credentials.");
 assert.ok(calls.some(call => call.url.includes("api.github.com/repos/robhakobyan15/ACT-Santa")));
+const githubResult = await read(await handler(event("POST", JSON.stringify({ action: "test-connection", provider: "github" }))));
+assert.equal(githubResult.data.check.details.latestCommit.sha, "commit-1");
+assert.equal(githubResult.data.check.details.combinedCommitStatus.state, "success");
+assert.equal(githubResult.data.check.details.pullRequests[0].draft, true);
+assert.equal(githubResult.data.check.details.workflowRuns[0].conclusion, "success");
+assert.equal(githubResult.data.check.details.deployments[0].environment, "production");
 assert.ok(calls.some(call => call.url.includes("api.netlify.com/api/v1/sites/site_123456")));
 const netlifyResult = await read(await handler(event("POST", JSON.stringify({ action: "test-connection", provider: "netlify" }))));
 assert.equal(netlifyResult.data.check.details.recentDeploys[0].state, "ready");
@@ -77,6 +108,13 @@ const missing = createIntegrationHubHandler({ env: { ...baseEnv, OPENAI_API_KEY:
 const missingResult = await read(await missing(event("POST", JSON.stringify({ action: "test-connection", provider: "openai" }))));
 assert.equal(missingResult.statusCode, 200);
 assert.equal(missingResult.data.check.status, "not_configured");
+
+const noAuditKey = createIntegrationHubHandler({ env: { ...baseEnv, SUPABASE_SERVICE_ROLE_KEY: "" }, fetchImpl: fetchMock });
+const noAuditInventory = await read(await noAuditKey(event("GET")));
+assert.equal(noAuditInventory.data.auditRecordingConfigured, false);
+const noAuditCheck = await read(await noAuditKey(event("POST", JSON.stringify({ action: "test-connection", provider: "openai" }))));
+assert.equal(noAuditCheck.statusCode, 503);
+assert.match(noAuditCheck.data.error, /audit is not configured/);
 
 const rateLimitedFetch = async (url, options) => {
   if (String(url).endsWith("/auth/v1/user")) return response({ id: "user-1" });

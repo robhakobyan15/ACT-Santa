@@ -21,3 +21,5 @@ The example uses reserved `.invalid` domains and is not an operational service.
 ## Integration Hub API
 
 The authenticated backend contract is in `openapi.yaml`. `GET /.netlify/functions/integration-hub` reports configuration presence without contacting external services. `POST` supports only `action: test-connection` for fixed adapters and performs one harmless, read-only request. Both operations require an ACT ID organizer/admin role verified server-side. Provider credentials remain in Netlify backend environment. Mock tests do not count as live provider verification.
+
+Run `npm run validate:openapi` to lint the contract. This check runs in GitHub Actions. Audit writes use the backend-only Supabase service-role key and accept a recorded actor only while that account retains an organizer/admin role.

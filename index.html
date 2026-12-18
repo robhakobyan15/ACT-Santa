@@ -1310,7 +1310,7 @@
           content.textContent = payload.error || "Integration inventory could not be loaded.";
           return;
         }
-        renderIntegrationHub(content, payload.integrations || [], session?.access_token || "");
+        renderIntegrationHub(content, payload.integrations || [], session?.access_token || "", payload.auditRecordingConfigured === true);
         return;
       }
       notice.textContent = `${button.closest(".card").querySelector("h3").textContent} workspace requires the corresponding Supabase-backed management view.`;
@@ -1320,11 +1320,13 @@
     document.getElementById("admin-dialog").close();
   });
 
-  function renderIntegrationHub(content, integrations, accessToken) {
+  function renderIntegrationHub(content, integrations, accessToken, auditRecordingConfigured) {
     content.replaceChildren();
     const intro = document.createElement("p");
     intro.className = "notice";
-    intro.textContent = "Status separates backend configuration from live checks. Test Connection makes a harmless provider API request. Credential values are never shown.";
+    intro.textContent = auditRecordingConfigured
+      ? "Status separates backend configuration from live checks. Test Connection makes a harmless provider API request. Credential values are never shown."
+      : "Connection tests are disabled because the backend audit writer is not configured. Set SUPABASE_SERVICE_ROLE_KEY in Netlify Function environment variables; its value is never shown.";
     content.append(intro);
 
     const grid = document.createElement("div");
@@ -1344,6 +1346,11 @@
       addDetail(card, "Owner", integration.owner);
       addDetail(card, "Data", integration.dataClassification);
       addDetail(card, "Last verified", integration.lastCheckedAt ? new Date(integration.lastCheckedAt).toLocaleString() : "Never");
+      addDetail(card, "Last successful check", integration.lastSuccessfulCheckAt ? new Date(integration.lastSuccessfulCheckAt).toLocaleString() : "Never");
+      addDetail(card, "Last failed check", integration.lastFailedCheckAt ? new Date(integration.lastFailedCheckAt).toLocaleString() : "Never");
+      if (integration.recentChecks?.length) {
+        addDetail(card, "Recent checks", integration.recentChecks.map(check => `${check.status} (${check.httpStatus ?? "no HTTP status"}, ${check.durationMs ?? "?"} ms)`).join("; "));
+      }
       const docs = document.createElement("a");
       docs.href = integration.documentation;
       docs.target = "_blank";
@@ -1356,8 +1363,8 @@
       const test = document.createElement("button");
       test.className = "btn small ghost";
       test.type = "button";
-      test.textContent = integration.enabled ? "Test Connection" : "API unavailable";
-      test.disabled = !integration.enabled;
+      test.textContent = !integration.enabled ? "API unavailable" : auditRecordingConfigured ? "Test Connection" : "Audit unavailable";
+      test.disabled = !integration.enabled || !auditRecordingConfigured;
       test.dataset.integrationTest = integration.id;
       card.append(test, result);
       grid.append(card);

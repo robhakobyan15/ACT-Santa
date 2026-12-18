@@ -15,3 +15,5 @@ No Supabase or Netlify administrative integration was available in this session.
 ## 2026-12-18 — Integration checks use fixed backend adapters
 
 The Integration Hub exposes only documented, fixed read-only provider checks through a Netlify function. Browser requests cannot select arbitrary URLs. The function validates the ACT ID session and organizer/admin role server-side. Credential presence and live connection health stay separate. Portal and College remain external links until owners authorize documented APIs.
+
+The Integration Hub's status-write RPC is restricted to the Supabase service role. The backend revalidates the administrator identity before attributing a check, preventing authenticated clients from forging provider health. The service-role key is used only in backend runtime and never returned to clients.

@@ -78,17 +78,56 @@ export const integrationAdapters = [
   {
     id: "github", name: "GitHub", apiVersion: "REST 2026-03-10", documentation: "https://docs.github.com/en/rest/repos/repos#get-a-repository",
     credentials: ["GITHUB_TOKEN", "GITHUB_REPOSITORY"], authentication: "GitHub App installation token or scoped fine-grained token",
-    scopes: ["repository metadata read"], capabilities: ["repository.read"],
+    scopes: ["repository metadata read", "branch/commit read", "pull request read", "Actions read", "deployment metadata read"],
+    capabilities: ["repository.read", "branches.read", "commit.status.read", "pull-requests.read", "workflow-runs.read", "deployment-metadata.read"],
     dataClassification: "repository metadata", owner: "ACT OS engineering", enabled: true,
     validateConfiguration: configured("GITHUB_TOKEN", "GITHUB_REPOSITORY"),
     async testConnection({ env, fetchImpl }) {
       const slug = String(env.GITHUB_REPOSITORY || "");
       if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(slug)) throw providerError(400);
-      const result = await request(fetchImpl, `https://api.github.com/repos/${slug.split("/").map(encodeURIComponent).join("/")}`, {
-        headers: { Authorization: `Bearer ${env.GITHUB_TOKEN}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2026-03-10" }
-      });
+      const base = `https://api.github.com/repos/${slug.split("/").map(encodeURIComponent).join("/")}`;
+      const headers = { Authorization: `Bearer ${env.GITHUB_TOKEN}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2026-03-10" };
+      const result = await request(fetchImpl, base, { headers });
       if (!result.ok) throw providerError(result.status);
-      return { repository: result.data.full_name, defaultBranch: result.data.default_branch, permissions: safePermissions(result.data.permissions), capabilities: ["repository.read"] };
+      const defaultBranch = String(result.data.default_branch || "");
+      if (!defaultBranch) throw providerError(404);
+      const branch = await request(fetchImpl, `${base}/branches/${encodeURIComponent(defaultBranch)}`, { headers });
+      if (!branch.ok) throw providerError(branch.status);
+      const commitSha = branch.data?.commit?.sha;
+      if (!commitSha) throw providerError(502);
+      const [commitStatus, pulls, workflowRuns, deployments] = await Promise.all([
+        request(fetchImpl, `${base}/commits/${encodeURIComponent(commitSha)}/status`, { headers }),
+        request(fetchImpl, `${base}/pulls?state=all&per_page=10`, { headers }),
+        request(fetchImpl, `${base}/actions/runs?per_page=10`, { headers }),
+        request(fetchImpl, `${base}/deployments?per_page=5`, { headers })
+      ]);
+      for (const result of [commitStatus, pulls, workflowRuns, deployments]) if (!result.ok) throw providerError(result.status);
+      return {
+        repository: result.data.full_name,
+        visibility: result.data.visibility || (result.data.private ? "private" : "public"),
+        defaultBranch,
+        latestCommit: {
+          sha: commitSha,
+          message: typeof branch.data.commit.commit?.message === "string" ? branch.data.commit.commit.message.slice(0, 300) : null,
+          committedAt: branch.data.commit.commit?.committer?.date || null
+        },
+        combinedCommitStatus: { state: commitStatus.data.state || "none", totalCount: Number(commitStatus.data.total_count) || 0 },
+        pullRequests: (Array.isArray(pulls.data) ? pulls.data : []).slice(0, 10).map(pull => ({
+          number: pull.number, title: typeof pull.title === "string" ? pull.title.slice(0, 240) : "",
+          state: pull.state, draft: pull.draft === true, branch: pull.head?.ref || null, updatedAt: pull.updated_at || null
+        })),
+        workflowRuns: (Array.isArray(workflowRuns.data?.workflow_runs) ? workflowRuns.data.workflow_runs : []).slice(0, 10).map(run => ({
+          name: typeof run.name === "string" ? run.name.slice(0, 120) : "Workflow",
+          branch: run.head_branch || null, status: run.status || "unknown", conclusion: run.conclusion || null,
+          updatedAt: run.updated_at || null, url: githubHtmlUrl(run.html_url)
+        })),
+        deployments: (Array.isArray(deployments.data) ? deployments.data : []).slice(0, 5).map(deployment => ({
+          id: deployment.id, environment: deployment.environment || null, ref: deployment.ref || null,
+          createdAt: deployment.created_at || null
+        })),
+        permissions: safePermissions(result.data.permissions),
+        capabilities: ["repository.read", "branches.read", "commit.status.read", "pull-requests.read", "workflow-runs.read", "deployment-metadata.read"]
+      };
     }
   },
   {
@@ -173,8 +212,14 @@ export function createIntegrationHubHandler({ env = process.env, fetchImpl = fet
     if (admin.result.data !== true) return json(403, { error: "Organizer or administrator access is required." });
 
     if (event.httpMethod === "GET") {
-      const records = await loadRecordedChecks(fetchImpl, env, authorization, timeoutMs);
-      return json(200, { integrations: integrationAdapters.map(adapter => describe(adapter, env, records[adapter.id])) });
+      const [records, history] = await Promise.all([
+        loadRecordedChecks(fetchImpl, env, authorization, timeoutMs),
+        loadCheckHistory(fetchImpl, env, authorization, timeoutMs)
+      ]);
+      return json(200, {
+        auditRecordingConfigured: Boolean(env.SUPABASE_SERVICE_ROLE_KEY),
+        integrations: integrationAdapters.map(adapter => describe(adapter, env, { ...records[adapter.id], ...history[adapter.id] }))
+      });
     }
 
     if (!event.body || event.body.length > 1024) return json(400, { error: "Request body is missing or too large." });
@@ -186,10 +231,11 @@ export function createIntegrationHubHandler({ env = process.env, fetchImpl = fet
     const adapter = integrationAdapters.find(item => item.id === body.provider);
     if (!adapter) return json(404, { error: "Integration provider not found." });
     if (!adapter.enabled) return json(409, { error: "This provider is disabled until an authorized API is available." });
+    if (!env.SUPABASE_SERVICE_ROLE_KEY) return json(503, { error: "Integration audit is not configured; provider checks are disabled." });
     const config = adapter.validateConfiguration(env);
     if (!config.configured) {
       const checkedAt = now().toISOString();
-      const saved = await recordCheck(fetchImpl, env, authorization, { provider: adapter.id, status: "not_configured", durationMs: 0, httpStatus: null, checkedAt }, timeoutMs);
+      const saved = await recordCheck(fetchImpl, env, { provider: adapter.id, status: "not_configured", durationMs: 0, httpStatus: null, checkedAt, checkedBy: identity.result.data.id }, timeoutMs);
       const check = { provider: adapter.id, status: "not_configured", checkedAt, durationMs: 0, message: `Missing backend configuration: ${config.missing.join(", ")}.` };
       if (!saved) return json(503, { error: "Configuration was checked, but ACT OS could not save the check record. Apply migration 007 and retry.", check });
       return json(200, { integration: describe(adapter, env, { ...check, health_status: check.status, last_checked_at: checkedAt }), check });
@@ -209,7 +255,7 @@ export function createIntegrationHubHandler({ env = process.env, fetchImpl = fet
       message: outcome.error ? failureMessage(state) : "Connection verified with a live provider request.",
       details: outcome.error ? undefined : outcome.data
     };
-    const saved = await recordCheck(fetchImpl, env, authorization, { provider: adapter.id, status: state, durationMs, httpStatus: outcome.error?.status ?? 200, checkedAt }, timeoutMs);
+    const saved = await recordCheck(fetchImpl, env, { provider: adapter.id, status: state, durationMs, httpStatus: outcome.error?.status ?? 200, checkedAt, checkedBy: identity.result.data.id }, timeoutMs);
     if (!saved) return json(503, { error: "Provider check completed, but ACT OS could not save the audit record. Apply migration 007 and retry.", check: result });
     return json(outcome.error ? statusCode(state) : 200, { integration: describe(adapter, env, { ...result, health_status: state, last_checked_at: checkedAt }), check: result });
   };
@@ -225,7 +271,10 @@ function describe(adapter, env, record) {
     credentials: adapter.credentials, authentication: adapter.authentication, scopes: adapter.scopes,
     capabilities: adapter.capabilities, apiVersion: adapter.apiVersion, documentation: adapter.documentation,
     dataClassification: adapter.dataClassification, owner: adapter.owner,
-    lastCheckedAt: record?.checkedAt || record?.last_checked_at || null
+    lastCheckedAt: record?.checkedAt || record?.last_checked_at || record?.latestCheckAt || null,
+    lastSuccessfulCheckAt: record?.lastSuccessfulCheckAt || null,
+    lastFailedCheckAt: record?.lastFailedCheckAt || null,
+    recentChecks: record?.recentChecks || []
   };
 }
 
@@ -260,10 +309,40 @@ async function loadRecordedChecks(fetchImpl, env, authorization, timeoutMs) {
   return Object.fromEntries(result.result.data.map(row => [row.provider_id, { health_status: row.health_status, last_checked_at: row.last_checked_at }]));
 }
 
-async function recordCheck(fetchImpl, env, authorization, check, timeoutMs) {
+async function loadCheckHistory(fetchImpl, env, authorization, timeoutMs) {
+  const url = `${trimSlash(env.SUPABASE_URL)}/rest/v1/integration_checks?select=provider_id,health_status,duration_ms,http_status,checked_at&order=checked_at.desc&limit=100`;
+  const result = await safeRequest(fetchImpl, url, { headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: authorization } }, timeoutMs);
+  if (result.error || !result.result.ok || !Array.isArray(result.result.data)) return {};
+  const history = {};
+  for (const row of result.result.data) {
+    const provider = row.provider_id;
+    if (!history[provider]) history[provider] = { recentChecks: [] };
+    const entry = {
+      status: row.health_status,
+      checkedAt: row.checked_at,
+      durationMs: Number.isInteger(row.duration_ms) ? row.duration_ms : null,
+      httpStatus: Number.isInteger(row.http_status) ? row.http_status : null
+    };
+    const item = history[provider];
+    if (!item.latestCheckAt) {
+      item.latestCheckAt = entry.checkedAt;
+      if (VALID_STATUSES.has(entry.status)) item.status = entry.status;
+    }
+    if (["healthy", "connected"].includes(entry.status) && !item.lastSuccessfulCheckAt) item.lastSuccessfulCheckAt = entry.checkedAt;
+    if (["degraded", "rate_limited", "permission_denied", "authentication_expired", "error"].includes(entry.status) && !item.lastFailedCheckAt) item.lastFailedCheckAt = entry.checkedAt;
+    if (item.recentChecks.length < 5) item.recentChecks.push(entry);
+  }
+  return history;
+}
+
+async function recordCheck(fetchImpl, env, check, timeoutMs) {
+  if (!env.SUPABASE_SERVICE_ROLE_KEY) return false;
   const result = await safeRequest(fetchImpl, `${trimSlash(env.SUPABASE_URL)}/rest/v1/rpc/record_act_integration_check`, {
-    method: "POST", headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: authorization, "Content-Type": "application/json" },
-    body: JSON.stringify({ p_provider_id: check.provider, p_health_status: check.status, p_duration_ms: check.durationMs, p_http_status: check.httpStatus })
+    method: "POST", headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      p_provider_id: check.provider, p_health_status: check.status, p_duration_ms: check.durationMs,
+      p_http_status: check.httpStatus, p_checked_by: check.checkedBy
+    })
   }, timeoutMs);
   return Boolean(result.result?.ok);
 }
@@ -283,6 +362,12 @@ function failureMessage(status) {
 function safePermissions(value) {
   if (!value || typeof value !== "object") return null;
   return { pull: value.pull === true, push: value.push === true, admin: value.admin === true };
+}
+function githubHtmlUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.hostname === "github.com" ? url.toString() : null;
+  } catch { return null; }
 }
 function safeHttps(value) {
   try { const url = new URL(value); return url.protocol === "https:" ? url.toString() : null; } catch { return null; }

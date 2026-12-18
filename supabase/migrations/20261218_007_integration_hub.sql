@@ -1,6 +1,12 @@
 -- Integration metadata is descriptive only; credentials stay in backend environment variables.
 -- Seed rows must not claim a provider is connected before a live request succeeds.
 drop policy if exists "integration registry public" on public.integration_registry;
+drop policy if exists "integration registry organizer manage" on public.integration_registry;
+create policy "integration registry organizer read"
+on public.integration_registry for select
+using (public.is_admin());
+revoke all on public.integration_registry from anon, authenticated;
+grant select on public.integration_registry to authenticated;
 
 update public.integration_registry
 set connection_status = 'not_configured',
@@ -68,11 +74,13 @@ grant select on public.integration_checks to authenticated;
 create index if not exists integration_checks_provider_checked_idx
 on public.integration_checks(provider_id, checked_at desc);
 
+drop function if exists public.record_act_integration_check(text,text,integer,integer);
 create or replace function public.record_act_integration_check(
   p_provider_id text,
   p_health_status text,
   p_duration_ms integer,
-  p_http_status integer
+  p_http_status integer,
+  p_checked_by uuid
 )
 returns void
 language plpgsql
@@ -80,8 +88,14 @@ security definer
 set search_path = public
 as $$
 begin
-  if auth.uid() is null or not public.is_admin() then
-    raise exception 'Organizer or administrator access required';
+  if coalesce(auth.role(), '') <> 'service_role' then
+    raise exception 'Backend service role required';
+  end if;
+  if p_checked_by is null or not exists (
+    select 1 from public.user_roles
+    where user_id = p_checked_by and role in ('organizer','admin')
+  ) then
+    raise exception 'Verified administrator identity required';
   end if;
   if p_provider_id not in ('supabase','openai','gemini','github','netlify','act-santa','act-portal','act-college','act-esports') then
     raise exception 'Unsupported integration provider';
@@ -98,7 +112,7 @@ begin
   end if;
 
   insert into public.integration_checks(provider_id, health_status, duration_ms, http_status, checked_by)
-  values (p_provider_id, p_health_status, p_duration_ms, p_http_status, auth.uid());
+  values (p_provider_id, p_health_status, p_duration_ms, p_http_status, p_checked_by);
 
   update public.integration_registry
   set connection_status = p_health_status,
@@ -109,5 +123,5 @@ begin
 end;
 $$;
 
-revoke all on function public.record_act_integration_check(text,text,integer,integer) from public, anon;
-grant execute on function public.record_act_integration_check(text,text,integer,integer) to authenticated;
+revoke all on function public.record_act_integration_check(text,text,integer,integer,uuid) from public, anon, authenticated;
+grant execute on function public.record_act_integration_check(text,text,integer,integer,uuid) to service_role;

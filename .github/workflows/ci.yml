@@ -2,7 +2,7 @@ name: ACT Santa CI
 
 on:
   push:
-    branches: [main, "fix/**"]
+    branches: [main, "fix/**", "feat/**"]
   pull_request:
     branches: [main]
 
@@ -20,5 +20,5 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm test
-      - run: node --check netlify/functions/ai-assistant.js
-      - run: node --check netlify/functions/integration-hub.js
+      - run: npm run validate:openapi
+      - run: find netlify/functions supabase/functions -name '*.js' -print0 | xargs -0 -n1 node --check

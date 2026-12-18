@@ -25,6 +25,11 @@ Updated 2026-12-18.
 - Committed this phase as `fe6cb19` (`Add ACT OS integration hub`) on `feat/act-santa-phase1-hardening`; the worktree is clean. GitHub metadata currently reports push permission, but shell `git push` still fails because no shell credential is configured. No remote branch or PR was created.
 - Follow-up `2ec134b` requires each attempted provider/configuration check to be persisted to the administrator-only audit table before the UI reports completion; tests cover missing audit persistence and status normalization.
 - Netlify adapter follow-up `e215dc6` reads site metadata and the five most recent deploy states via documented read-only endpoints; it does not trigger deployments or inspect build logs.
+- GitHub's mock adapter now checks repository metadata, default-branch commit status, recent PRs, Actions runs, and deployment metadata. The admin card displays last success/failure timestamps and recent check records.
+- CI now validates OpenAPI using pinned Redocly CLI, runs for `feat/**` pushes and PRs, and syntax-checks all JavaScript function files. Added `npm run validate:openapi`.
+- Security review tightened migration 007: authenticated users cannot read integration audit or registry metadata and cannot directly write either table. Only the service-role audit RPC can update status, and it verifies the attributed user still has organizer/admin role.
+- `npm ci` completed with 0 vulnerabilities. `npm test`, `npm run build`, `npm run validate:openapi`, JavaScript checks, GitHub Actions YAML parsing, `npm audit --audit-level=high`, and `git diff --check` passed. Provider tests use mocks.
+- GitHub remote audit: fetched `main` remains `bbcb4d935c61d1834b23f224fdbf5731818dbb1e`; local branch is 10 commits ahead. No matching remote branch or open PR. `gh` is absent, shell push fails for missing credentials, and GitHub MCP cannot find local HEAD `86bc88c…` (HTTP 422). No GitHub Actions run exists for these local commits.
 
 ## Not verified
 
@@ -39,11 +44,12 @@ Updated 2026-12-18.
 
 - Connect Supabase and Netlify, then inspect their actual project/site state.
 - Resolve the supplied Netlify URL identity conflict with the site owner.
-- Run pgTAP against an isolated database and verify migrations 001–006 against migration history. Do not apply production changes until reviewed and approved.
+- Run pgTAP against an isolated database and verify migrations 001–007 against migration history. Do not apply production changes until reviewed and approved.
 - Complete and verify remaining admin operations and shared ACT OS services listed in `PRODUCT-REQUIREMENTS.md`.
 - Create and verify a Netlify preview before requesting production publication approval.
 - Configure backend-only `GITHUB_TOKEN`, `GITHUB_REPOSITORY`, `NETLIFY_AUTH_TOKEN`, and owner-confirmed `NETLIFY_SITE_ID`; prefer a repository-restricted GitHub App installation.
 - Review migration `007` and validate against an isolated database and production migration history before any deployment; then use the admin hub for authorized live checks.
+- Authenticate GitHub CLI/Git on this machine, then push the existing feature history and open a Draft PR; no token should be shared in chat.
 
 The local worktree is clean and the feature branch is committed. No database migration was applied and no deployment or preview was created.
 
