@@ -34,7 +34,7 @@ paths:
                       $ref: '#/components/schemas/Integration'
         '401': { description: Missing or invalid ACT ID session }
         '403': { description: Organizer or administrator role required }
-        '503': { description: Identity or role verification unavailable }
+        '503': { description: Identity, role, or audit persistence unavailable }
     post:
       operationId: testIntegrationConnection
       summary: Run a harmless live provider request
@@ -61,7 +61,7 @@ paths:
         '409': { description: Provider does not offer an authorized API check }
         '429': { description: Provider rate limited the check }
         '502': { description: Provider returned an error }
-        '503': { description: Identity or role verification unavailable }
+        '503': { description: Identity, role, or audit persistence unavailable }
         '504': { description: Provider check timed out }
 components:
   securitySchemes:

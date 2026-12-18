@@ -49,7 +49,7 @@ Updated 2026-12-18. “Connected” means an actual authorized provider call suc
 - `GET /.netlify/functions/integration-hub`: requires an ACT ID bearer session and organizer/admin role; returns fixed provider metadata and credential-name presence only. It does not contact providers.
 - `POST /.netlify/functions/integration-hub` with `{"action":"test-connection","provider":"..."}` allows only fixed provider adapters and one read-only request. It is not an arbitrary URL proxy.
 - Live-check adapters: Supabase `/auth/v1/user`, OpenAI `GET /v1/models`, Gemini `GET /v1beta/models`, GitHub `GET /repos/{owner}/{repo}`, Netlify `GET /api/v1/sites/{site_id}`, and ACT Santa same-site `/.netlify/functions/health`. Gemini model metadata is filtered for `generateContent` support.
-- Provider credentials are never returned. Normalized status, duration, and HTTP status are recorded through `record_act_integration_check`; provider bodies and secret values are not persisted.
+- Provider credentials are never returned. Normalized status, duration, and HTTP status are recorded through `record_act_integration_check`; provider bodies and secret values are not persisted. A live check surfaces a 503 if the audit record cannot be saved.
 - `GITHUB_TOKEN`, `GITHUB_REPOSITORY`, `NETLIFY_AUTH_TOKEN`, and `NETLIFY_SITE_ID` are backend environment variables. Configure them in Netlify, not browser/build variables or source control.
 - Tests are mocked only; no provider is `CONNECTED` or `LIVE VERIFIED` in the target accounts.
 

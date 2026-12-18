@@ -176,8 +176,9 @@ export function createIntegrationHubHandler({ env = process.env, fetchImpl = fet
     const config = adapter.validateConfiguration(env);
     if (!config.configured) {
       const checkedAt = now().toISOString();
-      await recordCheck(fetchImpl, env, authorization, { provider: adapter.id, status: "not_configured", durationMs: 0, httpStatus: null, checkedAt }, timeoutMs);
+      const saved = await recordCheck(fetchImpl, env, authorization, { provider: adapter.id, status: "not_configured", durationMs: 0, httpStatus: null, checkedAt }, timeoutMs);
       const check = { provider: adapter.id, status: "not_configured", checkedAt, durationMs: 0, message: `Missing backend configuration: ${config.missing.join(", ")}.` };
+      if (!saved) return json(503, { error: "Configuration was checked, but ACT OS could not save the check record. Apply migration 007 and retry.", check });
       return json(200, { integration: describe(adapter, env, { ...check, health_status: check.status, last_checked_at: checkedAt }), check });
     }
 
@@ -195,7 +196,8 @@ export function createIntegrationHubHandler({ env = process.env, fetchImpl = fet
       message: outcome.error ? failureMessage(state) : "Connection verified with a live provider request.",
       details: outcome.error ? undefined : outcome.data
     };
-    await recordCheck(fetchImpl, env, authorization, { provider: adapter.id, status: state, durationMs, httpStatus: outcome.error?.status ?? 200, checkedAt }, timeoutMs);
+    const saved = await recordCheck(fetchImpl, env, authorization, { provider: adapter.id, status: state, durationMs, httpStatus: outcome.error?.status ?? 200, checkedAt }, timeoutMs);
+    if (!saved) return json(503, { error: "Provider check completed, but ACT OS could not save the audit record. Apply migration 007 and retry.", check: result });
     return json(outcome.error ? statusCode(state) : 200, { integration: describe(adapter, env, { ...result, health_status: state, last_checked_at: checkedAt }), check: result });
   };
 }
@@ -246,10 +248,11 @@ async function loadRecordedChecks(fetchImpl, env, authorization, timeoutMs) {
 }
 
 async function recordCheck(fetchImpl, env, authorization, check, timeoutMs) {
-  await safeRequest(fetchImpl, `${trimSlash(env.SUPABASE_URL)}/rest/v1/rpc/record_act_integration_check`, {
+  const result = await safeRequest(fetchImpl, `${trimSlash(env.SUPABASE_URL)}/rest/v1/rpc/record_act_integration_check`, {
     method: "POST", headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: authorization, "Content-Type": "application/json" },
     body: JSON.stringify({ p_provider_id: check.provider, p_health_status: check.status, p_duration_ms: check.durationMs, p_http_status: check.httpStatus })
   }, timeoutMs);
+  return Boolean(result.result?.ok);
 }
 
 function providerError(status) { return Object.assign(new Error("Provider request failed"), { status }); }

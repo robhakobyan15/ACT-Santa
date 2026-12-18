@@ -90,6 +90,7 @@ for (const [httpStatus, expectedStatus, expectedCode] of [[401, "authentication_
     if (String(url).endsWith("/auth/v1/user")) return response({ id: "user-1" });
     if (String(url).endsWith("/rest/v1/rpc/is_admin")) return response(true);
     if (String(url).includes("api.openai.com/v1/models")) return response({ error: { message: "private detail" } }, httpStatus);
+    if (String(url).endsWith("record_act_integration_check")) return response(null);
     throw new Error(`Unexpected URL: ${url}`);
   };
   const failure = createIntegrationHubHandler({ env: baseEnv, fetchImpl: failureFetch });
@@ -105,12 +106,26 @@ const timeoutFetch = (url, options = {}) => {
   if (String(url).includes("api.openai.com/v1/models")) {
     return new Promise((_, reject) => options.signal.addEventListener("abort", () => reject(Object.assign(new Error("aborted"), { name: "AbortError" })), { once: true }));
   }
+  if (String(url).endsWith("record_act_integration_check")) return Promise.resolve(response(null));
   throw new Error(`Unexpected URL: ${url}`);
 };
 const timedOut = createIntegrationHubHandler({ env: baseEnv, fetchImpl: timeoutFetch, timeoutMs: 5 });
 const timeoutResult = await read(await timedOut(event("POST", JSON.stringify({ action: "test-connection", provider: "openai" }))));
 assert.equal(timeoutResult.statusCode, 504);
 assert.equal(timeoutResult.data.check.status, "error");
+
+const unauditedFetch = async url => {
+  if (String(url).endsWith("/auth/v1/user")) return response({ id: "user-1" });
+  if (String(url).endsWith("/rest/v1/rpc/is_admin")) return response(true);
+  if (String(url).includes("api.openai.com/v1/models")) return response({ data: [{ id: "model-a" }] });
+  if (String(url).endsWith("record_act_integration_check")) return response({ message: "function missing" }, 404);
+  throw new Error(`Unexpected URL: ${url}`);
+};
+const unaudited = createIntegrationHubHandler({ env: baseEnv, fetchImpl: unauditedFetch });
+const unauditedResult = await read(await unaudited(event("POST", JSON.stringify({ action: "test-connection", provider: "openai" }))));
+assert.equal(unauditedResult.statusCode, 503);
+assert.match(unauditedResult.data.error, /could not save the audit record/);
+assert.equal(unauditedResult.data.check.status, "healthy", "Report the provider response while flagging missing audit persistence.");
 
 console.log("ACT OS integration hub authorization, provider checks, status mapping, and secret-redaction tests passed.");
 
