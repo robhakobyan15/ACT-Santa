@@ -26,6 +26,9 @@ const fetchMock = async (url, options = {}) => {
   ] });
   if (String(url) === "https://api.github.com/repos/robhakobyan15/ACT-Santa") return response({ full_name: "robhakobyan15/ACT-Santa", default_branch: "main", permissions: { pull: true, push: false, admin: false } });
   if (String(url) === "https://api.netlify.com/api/v1/sites/site_123456") return response({ id: "site_123456", name: "act-santa-preview", ssl_url: "https://preview.example.net" });
+  if (String(url) === "https://api.netlify.com/api/v1/sites/site_123456/deploys?per_page=5") return response([
+    { id: "deploy-1", state: "ready", context: "deploy-preview", created_at: "2026-12-18T11:00:00Z", deploy_ssl_url: "https://deploy-preview.example.net" }
+  ]);
   if (String(url) === "https://act-santa-test.netlify.app/.netlify/functions/health") return response({ service: "act-santa", status: "ok" });
   throw new Error(`Unexpected outbound URL: ${url}`);
 };
@@ -57,6 +60,9 @@ assert.equal(recorded[2].p_http_status, 200);
 assert.ok(!JSON.stringify(recorded).includes("secret"), "Audit payload must never contain credentials.");
 assert.ok(calls.some(call => call.url.includes("api.github.com/repos/robhakobyan15/ACT-Santa")));
 assert.ok(calls.some(call => call.url.includes("api.netlify.com/api/v1/sites/site_123456")));
+const netlifyResult = await read(await handler(event("POST", JSON.stringify({ action: "test-connection", provider: "netlify" }))));
+assert.equal(netlifyResult.data.check.details.recentDeploys[0].state, "ready");
+assert.equal(netlifyResult.data.check.details.recentDeploys[0].context, "deploy-preview");
 
 const unauthorized = createIntegrationHubHandler({ env: baseEnv, fetchImpl: async () => response({ id: "user-1" }) });
 assert.equal((await unauthorized(event("GET", undefined, ""))).statusCode, 401);

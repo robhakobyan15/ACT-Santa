@@ -94,16 +94,29 @@ export const integrationAdapters = [
   {
     id: "netlify", name: "Netlify", apiVersion: "v1", documentation: "https://docs.netlify.com/api-and-cli-guides/api-guides/get-started-with-api/",
     credentials: ["NETLIFY_AUTH_TOKEN", "NETLIFY_SITE_ID"], authentication: "server-side OAuth2 personal or installation token",
-    scopes: ["site metadata read"], capabilities: ["site.read", "deploys.read"], dataClassification: "deployment metadata", owner: "ACT Santa hosting", enabled: true,
+    scopes: ["site metadata read", "deploy metadata read"], capabilities: ["site.read", "deploys.read"], dataClassification: "deployment metadata", owner: "ACT Santa hosting", enabled: true,
     validateConfiguration: configured("NETLIFY_AUTH_TOKEN", "NETLIFY_SITE_ID"),
     async testConnection({ env, fetchImpl }) {
       const id = String(env.NETLIFY_SITE_ID || "");
       if (!/^[A-Za-z0-9_-]{6,100}$/.test(id)) throw providerError(400);
+      const headers = { Authorization: `Bearer ${env.NETLIFY_AUTH_TOKEN}` };
       const result = await request(fetchImpl, `https://api.netlify.com/api/v1/sites/${encodeURIComponent(id)}`, {
-        headers: { Authorization: `Bearer ${env.NETLIFY_AUTH_TOKEN}` }
+        headers
       });
       if (!result.ok) throw providerError(result.status);
-      return { siteId: result.data.id, siteName: result.data.name, url: safeHttps(result.data.ssl_url || result.data.url), capabilities: ["site.read"] };
+      const deploys = await request(fetchImpl, `https://api.netlify.com/api/v1/sites/${encodeURIComponent(id)}/deploys?per_page=5`, { headers });
+      if (!deploys.ok) throw providerError(deploys.status);
+      const recentDeploys = (Array.isArray(deploys.data) ? deploys.data : []).slice(0, 5).map(deploy => ({
+        id: typeof deploy.id === "string" ? deploy.id : null,
+        state: typeof deploy.state === "string" ? deploy.state : "unknown",
+        context: typeof deploy.context === "string" ? deploy.context : null,
+        createdAt: typeof deploy.created_at === "string" ? deploy.created_at : null,
+        url: safeHttps(deploy.deploy_ssl_url || deploy.deploy_url)
+      }));
+      return {
+        siteId: result.data.id, siteName: result.data.name, url: safeHttps(result.data.ssl_url || result.data.url),
+        recentDeploys, capabilities: ["site.read", "deploys.read"]
+      };
     }
   },
   {
