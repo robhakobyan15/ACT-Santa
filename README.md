@@ -26,7 +26,13 @@ Open `index.html` in a browser.
 ## Netlify configuration
 - Set `ACT_AI_PROVIDER=openai` or `gemini`.
 - Set `OPENAI_API_KEY` or `GEMINI_API_KEY` for the selected provider.
-- Set `ACT_AI_MODEL` to an account-enabled model; current requested defaults are `gpt-6.2-sol` and `gemini-4-neon`. Provider access/model availability must be confirmed with a real credential before activation.
+- Set `ACT_AI_MODEL` only to an account-enabled model returned by the provider's authenticated model discovery/list operation.
 - Optionally set `ACT_AI_FALLBACK_MODEL`, `ACT_AI_MAX_OUTPUT_TOKENS` (max 600), and `ACT_AI_TIMEOUT_MS` (250–30000).
 - The build and tests are `npm run build` and `npm test`. The CI workflow runs both for pushes and pull requests.
 - Deploy previews without changing the current production domain.
+
+## Secret Santa Edge Function
+
+Configure these as Supabase Edge Function secrets: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `ACT_APP_ORIGINS`. Set `ACT_APP_ORIGINS` to an exact comma-separated list of HTTPS origins, without paths (for example the real ACT Santa preview and production origins). HTTP is accepted only for localhost development. Keep the service-role key in Supabase secrets; never put it in Netlify's public build variables or browser configuration.
+
+Migration `20261218_006_secret_santa_transaction_safety.sql` replaces the unsafe matching lifecycle functions. Apply it only to a local/isolated database first, run `supabase/tests/secret_santa_hardening.test.sql`, and review production migration history and backup before requesting production approval.

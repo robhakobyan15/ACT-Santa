@@ -4,6 +4,11 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.js",
-    "test": "node scripts/test.js && node scripts/ai-integration-test.js"
+    "test": "node scripts/test.js && node scripts/ai-integration-test.js && node scripts/ai-models-test.js && node scripts/secret-santa-edge-test.js && node scripts/application-url-test.js && node scripts/validate-registry.js",
+    "validate:registry": "node scripts/validate-registry.js"
+  },
+  "devDependencies": {
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1"
   }
 }

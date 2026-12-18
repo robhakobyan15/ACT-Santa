@@ -16,7 +16,7 @@ function configure(provider = "openai") {
   process.env.SUPABASE_URL = "https://supabase.test";
   process.env.SUPABASE_ANON_KEY = "public-test-key";
   process.env.ACT_AI_PROVIDER = provider;
-  process.env.ACT_AI_MODEL = provider === "openai" ? "gpt-6.2-sol" : "gemini-4-neon";
+  process.env.ACT_AI_MODEL = provider === "openai" ? "test-openai-model" : "test-gemini-model";
   process.env.ACT_AI_TIMEOUT_MS = "250";
   process.env.OPENAI_API_KEY = "private-openai-test-key";
   process.env.GEMINI_API_KEY = "private-gemini-test-key";
@@ -58,7 +58,7 @@ try {
   installFetch((url) => {
     assert.equal(url, "https://api.openai.com/v1/responses");
     const requestBody = JSON.parse(calls.at(-1).init.body);
-    assert.equal(requestBody.model, "gpt-6.2-sol");
+    assert.equal(requestBody.model, "test-openai-model");
     assert.equal(requestBody.store, false);
     return response({
       output_text: "Try a handmade snowman costume.",
@@ -74,7 +74,7 @@ try {
   const openaiUsage = calls.find(call => call.url.endsWith("/rpc/record_act_ai_usage"));
   assert.deepEqual(JSON.parse(openaiUsage.init.body), {
     p_provider: "openai",
-    p_model: "gpt-6.2-sol",
+    p_model: "test-openai-model",
     p_status: "success",
     p_prompt_tokens: 31,
     p_completion_tokens: 12
@@ -82,7 +82,7 @@ try {
 
   configure("gemini");
   installFetch((url) => {
-    assert.equal(url, "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-neon:generateContent");
+    assert.equal(url, "https://generativelanguage.googleapis.com/v1beta/models/test-gemini-model:generateContent");
     assert.equal(calls.at(-1).init.headers["x-goog-api-key"], "private-gemini-test-key");
     assert.equal(url.includes("private-gemini-test-key"), false);
     return response({
@@ -125,17 +125,17 @@ try {
   assert.equal(JSON.parse(timeoutUsage.init.body).p_status, "timeout");
 
   configure();
-  process.env.ACT_AI_FALLBACK_MODEL = "gpt-6.3-astra";
+  process.env.ACT_AI_FALLBACK_MODEL = "test-fallback-model";
   let modelAttempts = 0;
   installFetch((url, init) => {
     if (!url.includes("api.openai.com")) throw new Error(`Unexpected request: ${url}`);
     modelAttempts += 1;
     const requestBody = JSON.parse(init.body);
     if (modelAttempts === 1) {
-      assert.equal(requestBody.model, "gpt-6.2-sol");
+      assert.equal(requestBody.model, "test-openai-model");
       return response({ error: "model unavailable" }, 404);
     }
-    assert.equal(requestBody.model, "gpt-6.3-astra");
+    assert.equal(requestBody.model, "test-fallback-model");
     return response({ output_text: "Fallback response", usage: { input_tokens: 4, output_tokens: 6 } });
   });
   const fallback = await handler(event());

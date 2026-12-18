@@ -1,0 +1,37 @@
+{
+  "manifestVersion": "1.0",
+  "appId": "act.santa",
+  "name": "ACT Santa",
+  "version": "1.0.0",
+  "supportedCoreApiVersion": "1.0",
+  "description": "ACT College Christmas event, dress code and Secret Santa application.",
+  "icon": "🎄",
+  "route": "/",
+  "authentication": { "method": "supabase-auth", "issuer": null, "scopes": [] },
+  "requiredPermissions": ["event:read", "event:register", "santa:participate", "dress:submit"],
+  "navigation": {
+    "label": "ACT Santa",
+    "order": 40,
+    "group": "ACT applications",
+    "items": [
+      { "label": "Dress Code", "route": "#dress" },
+      { "label": "Secret Santa", "route": "#secret-santa" },
+      { "label": "ACT AI", "route": "#ai-assistant" }
+    ]
+  },
+  "modules": ["identity", "registration", "secret-santa", "dress-code", "ai-assistant", "admin"],
+  "apiEndpoints": [
+    { "name": "act-ai", "url": "/.netlify/functions/ai-assistant", "authRequired": true },
+    { "name": "secret-santa", "url": "https://egzjctpfrwxoaapggglc.supabase.co/functions/v1/generate-secret-santa", "authRequired": true }
+  ],
+  "eventSubscriptions": [],
+  "healthEndpoint": "/.netlify/functions/health",
+  "capabilities": ["identity", "event-registration", "secret-santa", "dress-code", "ai-assistant"],
+  "deployment": {
+    "kind": "netlify",
+    "url": null,
+    "environment": "unknown",
+    "status": "unverified",
+    "evidence": "Local Netlify configuration exists; site ownership and production deployment have not been verified."
+  }
+}

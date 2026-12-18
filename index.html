@@ -169,6 +169,11 @@
   dialog::backdrop { background: rgba(5,8,13,.72); backdrop-filter: blur(8px); }
   .dialog-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
   .dialog-close { border:0; background:transparent; color:var(--muted); font-size:1.6rem; cursor:pointer; }
+  .admin-dialog { width: min(900px, calc(100% - 28px)); max-height: 82vh; }
+  .data-table { width:100%; border-collapse:collapse; margin-top:16px; font-size:.9rem; }
+  .data-table th,.data-table td { border-bottom:1px solid var(--border); padding:10px; text-align:left; vertical-align:top; }
+  .data-table th { color:var(--muted); }
+  .table-actions { display:flex; gap:6px; flex-wrap:wrap; }
   .auth-tabs { display:flex; gap:8px; margin:18px 0; }
   .auth-tabs .chip { flex:1; }
   .admin-grid { display:grid; gap:16px; grid-template-columns: repeat(auto-fit,minmax(220px,1fr)); }
@@ -376,7 +381,7 @@
     <p>Administrative tools are restricted by Supabase roles and RLS. No browser-only role claim grants access.</p>
     <div class="admin-grid" style="margin-top:24px">
       <div class="card"><h3>Participants</h3><p>Review registrations and event participation.</p><button class="btn small ghost admin-action" type="button" data-action="participants">Open</button></div>
-      <div class="card"><h3>Secret Santa</h3><p>Generate or restart matching before finalization.</p><button class="btn small ghost admin-action" type="button" data-action="matching">Open</button></div>
+      <div class="card"><h3>Secret Santa</h3><p>Generate, restart, finalize, or reset a pending matching. Membership and exclusion changes require an organizer reset first.</p><label>Event ID<input id="admin-santa-event-id" autocomplete="off" placeholder="Published event UUID"></label><div class="table-actions"><button class="btn small admin-action" type="button" data-action="matching" data-match-action="generate">Generate</button><button class="btn small ghost admin-action" type="button" data-action="matching" data-match-action="restart">Restart</button><button class="btn small ghost admin-action" type="button" data-action="matching" data-match-action="reset">Reset pending</button><button class="btn small ghost admin-action" type="button" data-action="matching" data-match-action="finalize">Finalize</button></div><label>Exclude giver UUID<input id="admin-santa-exclusion-giver" autocomplete="off"></label><label>Recipient UUID<input id="admin-santa-exclusion-recipient" autocomplete="off"></label><div class="table-actions"><button class="btn small ghost admin-action" type="button" data-action="santa-exclusion" data-excluded="true">Add exclusion</button><button class="btn small ghost admin-action" type="button" data-action="santa-exclusion" data-excluded="false">Remove exclusion</button></div></div>
       <div class="card"><h3>Dress submissions</h3><p>Approve, reject or request changes.</p><button class="btn small ghost admin-action" type="button" data-action="submissions">Open</button></div>
       <div class="card"><h3>Applications</h3><p>Manage the ACT OS application registry.</p><button class="btn small ghost admin-action" type="button" data-action="applications">Open</button></div>
       <div class="card"><h3>Integrations</h3><p>Review provider configuration and health status.</p><button class="btn small ghost admin-action" type="button" data-action="integrations">Open</button></div>
@@ -416,6 +421,13 @@
   </form>
   <p class="notice" id="auth-notice" role="status"></p>
 </dialog>
+<dialog class="admin-dialog" id="admin-dialog">
+  <div class="dialog-head">
+    <div><div class="eyebrow">Administration</div><h3 id="admin-dialog-title">Workspace</h3></div>
+    <button class="dialog-close" id="admin-dialog-close" type="button" aria-label="Close">×</button>
+  </div>
+  <div id="admin-dialog-content"></div>
+</dialog>
 
 <footer>
   <div class="wrap">Christmas Party · Application details are visible to organizers only.</div>
@@ -423,9 +435,10 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <script src="/act-config.js"></script>
+<script src="/application-url.js"></script>
 <script>
 (function () {
-  // Demo catalog. Replace with rows from the database later.
+  // Static premium catalog for browse and ranking; private submissions persist separately.
   const COSTUMES = [
     { id: 1, name: "Santa Claus", collection: "Christmas", art: "🎅", bg: "linear-gradient(135deg,#b3261e,#5c0f0a)", desc: "The classic. Red suit, white beard, sack optional." },
     { id: 2, name: "Elf", collection: "Christmas", art: "🧝", bg: "linear-gradient(135deg,#2e7d32,#0f3d17)", desc: "Pointed ears, striped socks, workshop energy." },
@@ -814,16 +827,35 @@
   ];
   const launcher = document.getElementById("application-launcher");
   apps.sort((a,b) => a.order-b.order).filter(app => app.enabled).forEach(app => {
-    const card = document.createElement(app.url === "#" ? "div" : "a");
-    card.className = "card app";
-    if (app.url !== "#") {
-      card.href = app.url;
-      if (/^https?:/.test(app.url)) card.target = "_blank";
-      if (/^https?:/.test(app.url)) card.rel = "noopener";
-    }
-    card.innerHTML = `<div class="icon">${app.icon}</div><div class="cat">${app.category}</div><h3>${app.name}</h3><p>${app.description}</p><small>${app.integration}</small>`;
-    launcher.append(card);
+    const card = createApplicationCard(app);
+    if (card) launcher.append(card);
   });
+
+  function createApplicationCard(app) {
+    const href = window.safeACTApplicationUrl(app.url);
+    if (!href) return null;
+    const card = document.createElement("a");
+    card.className = "card app";
+    card.href = href;
+    if (/^https:\/\//i.test(href)) {
+      card.target = "_blank";
+      card.rel = "noopener noreferrer";
+    }
+    const icon = document.createElement("div");
+    icon.className = "icon";
+    icon.textContent = String(app.icon || "🔗").slice(0, 32);
+    const category = document.createElement("div");
+    category.className = "cat";
+    category.textContent = String(app.category || "Application").slice(0, 80);
+    const title = document.createElement("h3");
+    title.textContent = String(app.name || "Application").slice(0, 100);
+    const description = document.createElement("p");
+    description.textContent = String(app.description || "").slice(0, 500);
+    const integration = document.createElement("small");
+    integration.textContent = String(app.integration || app.integration_type || "external").slice(0, 80);
+    card.append(icon, category, title, description, integration);
+    return card;
+  }
 
   let supabase = null;
   const config = window.ACT_CONFIG || {};
@@ -839,18 +871,11 @@
       .select("name,icon,description,url,category,integration_type,enabled,display_order")
       .eq("enabled", true)
       .order("display_order");
-    if (error || !data?.length) return;
-    launcher.innerHTML = "";
+    if (error || !Array.isArray(data)) return;
+    launcher.replaceChildren();
     data.forEach(app => {
-      const card = document.createElement(app.url === "#" ? "div" : "a");
-      card.className = "card app";
-      if (app.url !== "#") {
-        card.href = app.url;
-        if (/^https?:/.test(app.url)) card.target = "_blank";
-        if (/^https?:/.test(app.url)) card.rel = "noopener";
-      }
-      card.innerHTML = `<div class="icon">${escapeHtml(app.icon || "🔗")}</div><div class="cat">${escapeHtml(app.category || "Application")}</div><h3>${escapeHtml(app.name)}</h3><p>${escapeHtml(app.description || "")}</p><small>${escapeHtml(app.integration_type)}</small>`;
-      launcher.append(card);
+      const card = createApplicationCard(app);
+      if (card && app.enabled) launcher.append(card);
     });
   }
   loadApplicationRegistry();
@@ -1142,29 +1167,154 @@
         return;
       }
       if (button.dataset.action === "matching") {
-        const eventId = prompt("Published event ID");
-        if (!eventId) return;
-        notice.textContent = "Generating Secret Santa assignments securely...";
-        const { data, error } = await supabase.functions.invoke("generate-secret-santa", {
-          body: { eventId, restart: false }
+        const eventId = document.getElementById("admin-santa-event-id").value.trim();
+        const operation = button.dataset.matchAction;
+        if (!eventId) {
+          notice.textContent = "Enter the published event ID first.";
+          return;
+        }
+        if (["restart", "reset", "finalize"].includes(operation)
+          && !confirm(`Confirm Secret Santa ${operation} for this event?`)) return;
+        notice.textContent = `Running Secret Santa ${operation}...`;
+        const body = {
+          eventId,
+          restart: operation === "restart",
+          reset: operation === "reset",
+          finalize: operation === "finalize"
+        };
+        const { data, error } = await supabase.functions.invoke("generate-secret-santa", { body });
+        if (error) {
+          notice.textContent = error.message;
+        } else if (operation === "generate" || operation === "restart") {
+          const result = data?.data;
+          notice.textContent = Number.isInteger(result?.assignmentsCreated)
+            ? `Matching saved: ${result.assignmentsCreated} assignments${result.restarted ? " (restarted)" : ""}.`
+            : "Matching operation returned an unexpected response.";
+        } else if (operation === "finalize") {
+          notice.textContent = data?.data?.finalized === true
+            ? "Matching finalized. Assignments are locked."
+            : "Finalization returned an unexpected response.";
+        } else {
+          notice.textContent = data?.data?.reset === true
+            ? `Pending matching reset. ${data.data.assignmentsDeleted} assignments removed.`
+            : "Reset returned an unexpected response.";
+        }
+        return;
+      }
+      if (button.dataset.action === "santa-exclusion") {
+        const eventId = document.getElementById("admin-santa-event-id").value.trim();
+        const giverId = document.getElementById("admin-santa-exclusion-giver").value.trim();
+        const recipientId = document.getElementById("admin-santa-exclusion-recipient").value.trim();
+        if (!eventId || !giverId || !recipientId) {
+          notice.textContent = "Enter the event, giver, and recipient UUIDs.";
+          return;
+        }
+        const excluded = button.dataset.excluded === "true";
+        const { error } = await supabase.rpc("set_secret_santa_exclusion", {
+          p_event_id: eventId,
+          p_giver_id: giverId,
+          p_recipient_id: recipientId,
+          p_excluded: excluded
         });
-        notice.textContent = error ? error.message : `Matching created: ${data?.assignmentsCreated || 0} assignments.`;
+        notice.textContent = error
+          ? error.message
+          : excluded ? "Secret Santa exclusion saved." : "Secret Santa exclusion removed.";
+        return;
+      }
+      if (button.dataset.action === "participants") {
+        const dialog = document.getElementById("admin-dialog");
+        const content = document.getElementById("admin-dialog-content");
+        document.getElementById("admin-dialog-title").textContent = "Participants";
+        content.textContent = "Loading registrations...";
+        dialog.showModal();
+        const { data, error } = await supabase
+          .from("event_registrations")
+          .select("id,full_name,department,study_group,designation,costume,status")
+          .order("created_at", { ascending: false });
+        if (error) {
+          content.textContent = error.message;
+          return;
+        }
+        content.innerHTML = `<table class="data-table"><thead><tr><th>Name</th><th>Department</th><th>Group</th><th>Role</th><th>Status</th><th>Actions</th></tr></thead><tbody>${(data || []).map(row => `<tr><td>${escapeHtml(row.full_name || "")}</td><td>${escapeHtml(row.department || "")}</td><td>${escapeHtml(row.study_group || "")}</td><td>${escapeHtml(row.designation || "")}</td><td>${escapeHtml(row.status || "")}</td><td><div class="table-actions"><button class="btn small" type="button" data-registration-review="${row.id}" data-status="confirmed">Confirm</button><button class="btn small ghost" type="button" data-registration-review="${row.id}" data-status="rejected">Reject</button></div></td></tr>`).join("") || '<tr><td colspan="6">No registrations.</td></tr>'}</tbody></table>`;
+        content.querySelectorAll("[data-registration-review]").forEach(reviewButton => {
+          reviewButton.addEventListener("click", async () => {
+            const { error: reviewError } = await supabase.rpc("review_event_registration", {
+              p_registration_id: reviewButton.dataset.registrationReview,
+              p_status: reviewButton.dataset.status
+            });
+            notice.textContent = reviewError ? reviewError.message : "Registration status updated.";
+            if (!reviewError) button.click();
+          });
+        });
+        return;
+      }
+      if (button.dataset.action === "submissions") {
+        const dialog = document.getElementById("admin-dialog");
+        const content = document.getElementById("admin-dialog-content");
+        document.getElementById("admin-dialog-title").textContent = "Dress Submissions";
+        content.textContent = "Loading submissions...";
+        dialog.showModal();
+        const { data, error } = await supabase
+          .from("dress_submissions")
+          .select("id,title,description,collection,status,organizer_notes,created_at")
+          .order("created_at", { ascending: false });
+        if (error) {
+          content.textContent = error.message;
+          return;
+        }
+        content.innerHTML = `<table class="data-table"><thead><tr><th>Idea</th><th>Collection</th><th>Status</th><th>Notes</th><th>Actions</th></tr></thead><tbody>${(data || []).map(row => `<tr><td><strong>${escapeHtml(row.title)}</strong><br>${escapeHtml(row.description || "")}</td><td>${escapeHtml(row.collection || "")}</td><td>${escapeHtml(row.status)}</td><td>${escapeHtml(row.organizer_notes || "")}</td><td><div class="table-actions"><button class="btn small" type="button" data-dress-review="${row.id}" data-status="approved">Approve</button><button class="btn small ghost" type="button" data-dress-review="${row.id}" data-status="rejected">Reject</button></div></td></tr>`).join("") || '<tr><td colspan="5">No submissions.</td></tr>'}</tbody></table>`;
+        content.querySelectorAll("[data-dress-review]").forEach(reviewButton => {
+          reviewButton.addEventListener("click", async () => {
+            const notes = prompt("Organizer note (optional)", "") || null;
+            const { error: reviewError } = await supabase.rpc("review_dress_submission", {
+              p_submission_id: reviewButton.dataset.dressReview,
+              p_status: reviewButton.dataset.status,
+              p_organizer_notes: notes
+            });
+            notice.textContent = reviewError ? reviewError.message : "Submission status updated.";
+            if (!reviewError) button.click();
+          });
+        });
+        return;
+      }
+      if (button.dataset.action === "applications") {
+        const dialog = document.getElementById("admin-dialog");
+        const content = document.getElementById("admin-dialog-content");
+        document.getElementById("admin-dialog-title").textContent = "ACT OS Applications";
+        content.textContent = "Loading application registry...";
+        dialog.showModal();
+        const { data, error } = await supabase
+          .from("applications")
+          .select("name,icon,category,integration_type,url,enabled,display_order")
+          .order("display_order");
+        if (error) {
+          content.textContent = error.message;
+          return;
+        }
+        content.innerHTML = `<table class="data-table"><thead><tr><th>App</th><th>Category</th><th>Integration</th><th>Route</th><th>Enabled</th></tr></thead><tbody>${(data || []).map(row => `<tr><td>${escapeHtml(row.icon || "")} ${escapeHtml(row.name)}</td><td>${escapeHtml(row.category || "")}</td><td>${escapeHtml(row.integration_type)}</td><td>${escapeHtml(row.url)}</td><td>${row.enabled ? "Yes" : "No"}</td></tr>`).join("") || '<tr><td colspan="5">No applications.</td></tr>'}</tbody></table>`;
         return;
       }
       if (button.dataset.action === "integrations") {
         const { data, error } = await supabase
           .from("integration_registry")
-          .select("display_name,connection_status,configuration_status,health_status")
+          .select("display_name,authentication_type,required_permissions,connection_status,configuration_status,health_status,last_checked_at")
           .order("display_name");
-        notice.textContent = error
-          ? error.message
-          : (data || []).map(item =>
-              `${item.display_name}: ${item.connection_status} / ${item.configuration_status}`
-            ).join(" · ");
+        if (error) {
+          notice.textContent = error.message;
+          return;
+        }
+        const dialog = document.getElementById("admin-dialog");
+        const content = document.getElementById("admin-dialog-content");
+        document.getElementById("admin-dialog-title").textContent = "Integration Center";
+        content.innerHTML = `<table class="data-table"><thead><tr><th>Provider</th><th>Authentication</th><th>Permissions</th><th>Connection</th><th>Configuration</th><th>Health</th><th>Last check</th></tr></thead><tbody>${(data || []).map(item => `<tr><td>${escapeHtml(item.display_name)}</td><td>${escapeHtml(item.authentication_type)}</td><td>${escapeHtml((item.required_permissions || []).join(", "))}</td><td>${escapeHtml(item.connection_status)}</td><td>${escapeHtml(item.configuration_status)}</td><td>${escapeHtml(item.health_status)}</td><td>${escapeHtml(item.last_checked_at || "Never")}</td></tr>`).join("") || '<tr><td colspan="7">No integrations.</td></tr>'}</tbody></table>`;
+        dialog.showModal();
         return;
       }
       notice.textContent = `${button.closest(".card").querySelector("h3").textContent} workspace requires the corresponding Supabase-backed management view.`;
     });
+  });
+  document.getElementById("admin-dialog-close").addEventListener("click", () => {
+    document.getElementById("admin-dialog").close();
   });
 
   document.getElementById("chat-form").addEventListener("submit", async (event) => {

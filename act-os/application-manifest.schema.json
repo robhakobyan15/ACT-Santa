@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://actcollege.am/schemas/act-os-application-manifest-v1.json",
+  "title": "ACT OS Application Manifest",
+  "description": "Manifest for an independently deployable ACT application registered with ACT OS.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "manifestVersion",
+    "appId",
+    "name",
+    "version",
+    "supportedCoreApiVersion",
+    "description",
+    "icon",
+    "route",
+    "authentication",
+    "requiredPermissions",
+    "navigation",
+    "modules",
+    "apiEndpoints",
+    "eventSubscriptions",
+    "healthEndpoint",
+    "capabilities",
+    "deployment"
+  ],
+  "properties": {
+    "manifestVersion": { "const": "1.0" },
+    "appId": { "type": "string", "pattern": "^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$", "maxLength": 80 },
+    "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+    "version": { "type": "string", "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-[0-9A-Za-z.-]+)?$" },
+    "supportedCoreApiVersion": { "type": "string", "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$" },
+    "description": { "type": "string", "minLength": 1, "maxLength": 500 },
+    "icon": { "type": "string", "minLength": 1, "maxLength": 500 },
+    "route": { "type": "string", "format": "uri-reference" },
+    "authentication": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["method", "issuer"],
+      "properties": {
+        "method": { "enum": ["none", "supabase-auth", "oidc", "saml", "external"] },
+        "issuer": { "type": ["string", "null"], "format": "uri" },
+        "scopes": { "type": "array", "items": { "type": "string" }, "uniqueItems": true }
+      }
+    },
+    "requiredPermissions": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z][a-z0-9]*(?:[.:][a-z0-9_-]+)+$" } },
+    "navigation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label", "order"],
+      "properties": {
+        "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "order": { "type": "integer", "minimum": 0 },
+        "group": { "type": ["string", "null"], "maxLength": 80 },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["label", "route"],
+            "properties": {
+              "label": { "type": "string", "minLength": 1, "maxLength": 80 },
+              "route": { "type": "string", "format": "uri-reference" }
+            }
+          }
+        }
+      }
+    },
+    "modules": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" } },
+    "apiEndpoints": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "url", "authRequired"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "url": { "type": "string", "format": "uri-reference" },
+          "authRequired": { "type": "boolean" }
+        }
+      }
+    },
+    "eventSubscriptions": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z][a-z0-9]*(?:\\.[a-z0-9_-]+)+$" } },
+    "healthEndpoint": { "type": ["string", "null"], "format": "uri-reference" },
+    "capabilities": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" } },
+    "deployment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "url", "environment", "status"],
+      "properties": {
+        "kind": { "enum": ["netlify", "supabase", "external", "local", "other"] },
+        "url": { "type": ["string", "null"], "format": "uri" },
+        "environment": { "enum": ["development", "preview", "production", "unknown"] },
+        "status": { "enum": ["verified", "unverified", "disabled", "identity-conflict"] },
+        "evidence": { "type": "string", "maxLength": 500 }
+      }
+    }
+  }
+}

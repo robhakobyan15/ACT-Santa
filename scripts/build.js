@@ -5,6 +5,7 @@ await rm(outputDirectory, { recursive: true, force: true });
 await mkdir(outputDirectory, { recursive: true });
 await cp("index.html", `${outputDirectory}/index.html`);
 await cp("act-config.example.js", `${outputDirectory}/act-config.example.js`);
+await cp("application-url.js", `${outputDirectory}/application-url.js`);
 
 const anonKey = process.env.SUPABASE_ANON_KEY || "";
 await writeFile(

@@ -17,6 +17,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - run: npm ci
       - run: npm run build
       - run: npm test
       - run: node --check netlify/functions/ai-assistant.js

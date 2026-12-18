@@ -38,6 +38,9 @@ assert.ok(html.includes('image_path: imagePath'), "Image submissions must also s
 assert.ok(html.includes('client.from("dress_favorites").insert'), "Catalog favorites must persist");
 assert.ok(html.includes('supabase.rpc("get_my_santa_recipient"'));
 assert.ok(!html.includes('.from("santa_assignments")'), "Browser must not read assignment rows");
+assert.ok(!html.includes("actesportsru.netlify.app"), "Do not assign the identity-conflicting Netlify URL to ACT Esports");
+assert.ok(html.includes("data-action=\"submissions\""), "Dress moderation workspace must be present");
+assert.ok(html.includes("data-action=\"participants\""), "Participant workspace must be present");
 
 const migration = await readFile("supabase/migrations/20261216_001_act_santa.sql", "utf8");
 assert.ok(migration.includes("enable row level security"));
@@ -74,9 +77,18 @@ assert.ok(!/on conflict[\s\S]*?status\s*=\s*excluded\.status/i.test(defects));
 assert.ok(defects.includes("if auth.uid() is null or not public.is_admin()"));
 assert.ok(defects.includes("'full_name', coalesce(profile.full_name"));
 
-const functionSource = await readFile("supabase/functions/generate-secret-santa/index.ts", "utf8");
-assert.ok(functionSource.includes("generate_secret_santa"));
-assert.ok(functionSource.includes('p_finalize'));
+const adminMigration = await readFile("supabase/migrations/20261217_005_admin_management.sql", "utf8");
+assert.ok(adminMigration.includes("profiles organizer read"));
+assert.ok(adminMigration.includes("santa participant organizer read"));
+assert.ok(adminMigration.includes("public.is_admin()"));
+
+const healthSource = await readFile("netlify/functions/health.js", "utf8");
+assert.ok(healthSource.includes("statusCode: 200"));
+assert.ok(healthSource.includes("act-santa"));
+
+const functionSource = await readFile("supabase/functions/generate-secret-santa/handler.js", "utf8");
+assert.ok(functionSource.includes('"generate_secret_santa"'));
+assert.ok(functionSource.includes("p_finalize"));
 
 const aiSource = await readFile("netlify/functions/ai-assistant.js", "utf8");
 assert.ok(aiSource.includes("export async function handler"));
