@@ -4,7 +4,7 @@ Updated 2026-12-17. “Connected” means an actual authorized call succeeded; s
 
 | Provider | Status | Authentication / permissions observed | Actual check | Remaining work |
 | --- | --- | --- | --- | --- |
-| GitHub | Connected | GitHub MCP returned repository metadata with read/write permissions. | Read `robhakobyan15/ACT-Santa`, commit `52c6957…`, and `git ls-remote` refs. No remote write was made. | CI result and protected branch settings not verified. |
+| GitHub | Read connected; writes blocked | Repository metadata reports push permission. | Read repository/branches/commit successfully. Local `git push` failed because no shell credential is configured; GitHub MCP create-tree and create-branch calls returned HTTP 403 `Resource not accessible by integration`. No remote branch or PR was created. | Authenticate Git in the shell or connect a GitHub integration with Git refs/tree write access, then push this branch and open the PR. |
 | Supabase | Not connected to an admin MCP | Project URL/reference appears in source; no credential was read or shown. | No live schema, migration, auth, storage, or RLS check. | Connect the official Supabase project tool or use its authorized dashboard; verify migration history before any production operation. |
 | Netlify | Not connected | No site token/account access available. | Public URLs only; no site ID, repo binding, environment, preview, or deployment check. | Connect Netlify and identify the ACT Santa site/domain securely. |
 | OpenAI | Not live-verified | Function reads `OPENAI_API_KEY` server-side if configured. Local credential absent. | Mocked inference and authenticated `GET /v1/models` tests passed; no provider request. Official docs list `gpt-6.2-sol` and `gpt-6.3-astra`, but account access is unverified ([model list](https://developers.openai.com/api/reference/resources/models/methods/list)). | Configure key in Netlify securely, call authenticated model discovery, and verify a minimal live Responses API request. |
@@ -17,8 +17,8 @@ Updated 2026-12-17. “Connected” means an actual authorized call succeeded; s
 ## Database artifact status
 
 - Committed migrations `001` through `004` exist locally. Production history is unknown; they have not been applied or verified during this session.
-- An uncommitted shared-tree migration, `20261217_005_admin_management.sql`, adds organizer read policies for profiles, Secret Santa participants, and assignments. It has not been applied or tested against a database. Review it and verify existing RLS behavior before any production application; production changes require explicit approval.
-- An uncommitted migration, `20261218_006_secret_santa_transaction_safety.sql`, serializes membership/exclusion/matching operations, rejects implicit overwrites, adds reset and finalization integrity checks, and revokes direct authenticated writes. The pgTAP regression file is present but could not be run without a PostgreSQL/Supabase runtime.
+- Committed migration `20261217_005_admin_management.sql` adds organizer read policies for profiles, Secret Santa participants, and assignments. It has not been applied or tested against a database. Review it and verify existing RLS behavior before any production application; production changes require explicit approval.
+- Committed migration `20261218_006_secret_santa_transaction_safety.sql` serializes membership/exclusion/matching operations, rejects implicit overwrites, adds reset and finalization integrity checks, and revokes direct authenticated writes. The pgTAP regression file is present but could not be run without a PostgreSQL/Supabase runtime.
 
 ## Local credential/tool availability
 
