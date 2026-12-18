@@ -5,6 +5,7 @@ Updated 2026-12-18.
 ## Verified this session
 
 - Preserved the existing uncommitted tree in a safety stash, created `feat/act-santa-phase1-hardening` from the verified development HEAD `52c695744a998d3b3a1c7ef9dfed5c98b6697b1c`, and restored the worktree changes. The safety stash is retained.
+- Committed the implementation as `f1acdb5` (`Harden Secret Santa matching and ACT OS registry`).
 - GitHub repository metadata and remote refs were checked. The development branch is at `52c6957…`; `main` is at `bbcb4d935c61d1834b23f224fdbf5731818dbb1e`.
 - Implemented Secret Santa lifecycle hardening in migration `20261218_006`: generation, restart, reset, finalization, membership changes, and exclusion changes share one event advisory lock. `restart=false` refuses to replace an existing matching. Direct authenticated writes to assignment/exclusion tables are revoked.
 - Added organizer-only reset/exclusion RPCs, finalization integrity checks, audit entries, and admin controls for generate/restart/reset/finalize/exclusion.
@@ -13,7 +14,7 @@ Updated 2026-12-18.
 - Added HTTPS host/internal-route validation and safe DOM rendering to the application launcher.
 - Retained earlier uncommitted admin views, headers, health endpoint, migration `005`, ACT OS registry contract, and shared docs.
 - `npm ci`, `npm run build`, `npm test`, Node syntax checks, and `git diff --check` passed. npm reported zero vulnerabilities during `npm ci`.
-- Tests cover mocked AI, authenticated model listing, Edge CORS/auth/payload handling, URL allowlisting, and four registry manifests plus the sample.
+- Tests cover mocked AI, authenticated model listing, Edge CORS/auth/payload handling, URL allowlisting, four registry manifests, and two app manifests.
 - Added a 32-assertion pgTAP regression file for matching behavior. It was not run because the environment has no `psql`, Supabase CLI, Deno, Docker, or active Supabase tools.
 - Official OpenAI documentation includes `gpt-6.2-sol` and `gpt-6.3-astra`; account access is not verified. Gemini model-list behavior is implemented from official metadata; no provider credentials were available for live checks.
 
