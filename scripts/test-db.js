@@ -87,6 +87,12 @@ try {
     }
     if (clearHistory.error || clearHistory.status !== 0) {
       console.error("FAIL: disposable Supabase migration history could not be reset.");
+      if (!dbContainer) {
+        const names = String(containers.stdout || "").trim();
+        console.error(names ? `Available temp containers: ${names.slice(0, 2000)}` : "No running containers were returned by Docker.");
+      } else if (clearHistory.stderr) {
+        console.error(String(clearHistory.stderr).slice(-4000));
+      }
       process.exitCode = 1;
     }
     if (process.exitCode === 1) {
