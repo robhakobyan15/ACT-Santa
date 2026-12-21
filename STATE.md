@@ -4,6 +4,17 @@ Updated 2026-12-18.
 
 ## Verified this session
 
+- Live database runner is local-stack-only and rejects external database URLs by design.
+- Migration 011 was reviewed with migrations 009/010.
+- Final repository validation: `npm test` PASS, `npm run build` PASS, `npm run validate:openapi` PASS, `npm run validate:migrations` PASS, `git diff --check` PASS.
+- `npm run test:db` BLOCKED: Supabase CLI is unavailable in this environment.
+- Stale gift-details pgTAP assertions were corrected to migration 011's no-argument quota and idempotent usage RPC signatures.
+
+- `scripts/test-db.js` reviewed and confirmed to use only a temporary local Supabase CLI stack; no external URL is accepted.
+- `npm run test:db`: BLOCKED locally because Supabase CLI/Docker are unavailable.
+- Migration 011 is present as a new untracked migration and requires pgTAP execution before it can be reported as verified.
+- Static review found stale pgTAP assertions in `supabase/tests/santa_gift_details_hardening.test.sql` that reference migration 010's removed integer quota and legacy usage signatures.
+
 - Final hardening commit published: `bd841923575d3fbe7fdc2b221d013d4511aed565`.
 - GitHub Actions run `50801069804` completed successfully for that exact commit.
 

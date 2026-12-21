@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
 import { handler } from "../netlify/functions/ai-assistant.js";
 
 const originalFetch = globalThis.fetch;
@@ -15,6 +16,7 @@ function response(data, status = 200) {
 function configure(provider = "openai") {
   process.env.SUPABASE_URL = "https://supabase.test";
   process.env.SUPABASE_ANON_KEY = "public-test-key";
+  process.env.ACT_AI_USAGE_SIGNING_SECRET = "test-only-ai-usage-signing-secret-32-bytes-minimum";
   process.env.ACT_AI_PROVIDER = provider;
   process.env.ACT_AI_MODEL = provider === "openai" ? "test-openai-model" : "test-gemini-model";
   process.env.ACT_AI_TIMEOUT_MS = "250";
@@ -72,13 +74,28 @@ try {
   assert.equal(openaiRequest.init.headers.Authorization, "Bearer private-openai-test-key");
   assert.equal(JSON.stringify(openai).includes("private-openai-test-key"), false);
   const openaiUsage = calls.find(call => call.url.endsWith("/functions/v1/record-ai-usage"));
-  assert.deepEqual(JSON.parse(openaiUsage.init.body), {
+  const openaiUsageBody = JSON.parse(openaiUsage.init.body);
+  assert.deepEqual({
+    user_id: openaiUsageBody.user_id,
+    provider: openaiUsageBody.provider,
+    model: openaiUsageBody.model,
+    status: openaiUsageBody.status,
+    prompt_tokens: openaiUsageBody.prompt_tokens,
+    completion_tokens: openaiUsageBody.completion_tokens
+  }, {
+    user_id: "user-123",
     provider: "openai",
     model: "test-openai-model",
     status: "success",
     prompt_tokens: 31,
     completion_tokens: 12
   });
+  assert.match(openaiUsageBody.request_id, /^[0-9a-f-]{36}$/i);
+  const timestamp = openaiUsage.init.headers["x-act-ai-timestamp"];
+  assert.equal(openaiUsage.init.headers["x-act-ai-signature"], createHmac("sha256", process.env.ACT_AI_USAGE_SIGNING_SECRET)
+    .update(`${timestamp}.${openaiUsage.init.body}`).digest("hex"));
+  const quotaCall = calls.find(call => call.url.endsWith("/rpc/consume_act_ai_quota"));
+  assert.deepEqual(JSON.parse(quotaCall.init.body), {}, "The database owns quota limits; callers cannot provide a limit.");
 
   configure("gemini");
   installFetch((url) => {

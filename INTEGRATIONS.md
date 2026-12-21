@@ -15,6 +15,13 @@ Updated 2026-12-18. “Connected” means an actual authorized provider call suc
 | ACT Santa hosting | Runtime health adapter implemented; deployment unverified | Uses Netlify's read-only same-site `URL` runtime setting to call the local `/health` function ([runtime environment docs](https://docs.netlify.com/build/functions/environment-variables/)). | Mocked health response passed; no deployment health call or site identity check. The check only verifies the function runtime, not database/provider dependencies. | Configure/verify the real Netlify site and run the admin check on a preview. |
 | ACT Esports | Disabled; identity and API unavailable | No owner-confirmed URL or authorized API. | No request made; adapter rejects testing while disabled. | Owner confirmation and official API documentation required. |
 
+## Database runner status
+
+- `npm run test:db` now requires Supabase CLI plus Docker and creates a random temporary local Supabase project.
+- It does not accept `ACT_TEST_DATABASE_URL` or another external database target.
+- Current environment: BLOCKED because Supabase CLI is unavailable.
+- GitHub Actions includes Supabase CLI setup and the disposable local database runner.
+
 ## ACT Santa 5.0 implementation status
 
 - Final remote feature HEAD: `bd841923575d3fbe7fdc2b221d013d4511aed565`.

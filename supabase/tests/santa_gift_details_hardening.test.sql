@@ -24,12 +24,12 @@ select ok(
   'authenticated users cannot directly record AI usage'
 );
 select ok(
-  has_function_privilege('service_role', 'public.record_act_ai_usage_server(uuid,text,text,text,integer,integer)', 'EXECUTE'),
+  has_function_privilege('service_role', 'public.record_act_ai_usage_server(uuid,uuid,text,text,text,integer,integer)', 'EXECUTE'),
   'service role can record authoritative AI usage'
 );
 select ok(
-  has_function_privilege('authenticated', 'public.consume_act_ai_quota(integer)', 'EXECUTE'),
-  'authenticated users can consume their fixed server quota'
+  has_function_privilege('authenticated', 'public.consume_act_ai_quota()', 'EXECUTE'),
+  'authenticated users can consume the fixed server quota'
 );
 
 set local role authenticated;

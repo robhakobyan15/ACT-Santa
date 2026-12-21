@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 const migrations = readdirSync("supabase/migrations")
   .filter(file => /^\d.*\.sql$/.test(file))
   .sort();
-assert.ok(migrations.length >= 10, "Expected the numbered migration set");
+assert.ok(migrations.length >= 11, "Expected the numbered migration set");
 
 const destructive = /\b(drop\s+table\b|truncate\s+table\b|delete\s+from\s+\w+\s*;)/i;
 for (const file of migrations) {
@@ -19,5 +19,28 @@ assert.match(latest, /Gift details cannot change after matching finalization/);
 assert.match(latest, /record_act_ai_usage_server/);
 assert.match(latest, /allowed_mime_types/);
 assert.match(latest, /10485760/);
+
+const quotaAndStorage = readFileSync("supabase/migrations/20261221_011_ai_quota_and_storage_hardening.sql", "utf8");
+assert.match(quotaAndStorage, /create or replace function public\.consume_act_ai_quota\(\)/);
+assert.match(quotaAndStorage, /v_user_count <= 10 and v_global_count <= 300/);
+assert.match(quotaAndStorage, /ai_usage_request_id_unique/);
+assert.match(quotaAndStorage, /event_registrations_user_created_idx/);
+assert.match(quotaAndStorage, /storage\.filename\(name\)/);
+assert.match(quotaAndStorage, /drop function if exists public\.consume_act_ai_quota\(integer\)/);
+assert.doesNotMatch(
+  quotaAndStorage,
+  /create or replace function public\.consume_act_ai_quota\(p_limit integer/,
+  "Migration 011 must not restore the caller-controlled quota overload"
+);
+
+const giftHardeningTest = readFileSync(
+  "supabase/tests/santa_gift_details_hardening.test.sql",
+  "utf8"
+);
+assert.doesNotMatch(
+  giftHardeningTest,
+  /consume_act_ai_quota\(integer\)|record_act_ai_usage_server\(uuid,text,text,text,integer,integer\)/,
+  "Legacy pgTAP assertions must not remain after migration 011 supersedes the integer quota and legacy usage signatures"
+);
 
 console.log(`Validated ${migrations.length} migration files: no broad destructive SQL or embedded live service-role URL found.`);

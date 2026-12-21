@@ -106,6 +106,60 @@ paths:
         '403': { description: Organizer or administrator role required }
         '405': { description: Only POST is supported }
         '503': { description: Identity, role, or audit persistence unavailable }
+  /functions/v1/record-ai-usage:
+    servers:
+      - url: https://{project}.supabase.co
+        description: Supabase Edge Functions deployment
+        variables:
+          project:
+            default: egzjctpfrwxoaapggglc
+    post:
+      operationId: recordSignedAIUsage
+      summary: Record server-verified ACT AI usage
+      description: >-
+        This endpoint is called by the Netlify AI function, not by browser clients. It requires a
+        valid ACT ID JWT and an HMAC signature over the exact raw JSON body and timestamp. The HMAC
+        key is shared only through Netlify and Supabase Edge Function secret stores. The Edge
+        Function verifies the caller identity, matches it to the signed user_id, and writes through
+        a service-role-only idempotent RPC.
+      security:
+        - bearerAuth: []
+          supabaseAnonKey: []
+      parameters:
+        - name: x-act-ai-timestamp
+          in: header
+          required: true
+          schema: { type: string, pattern: '^\d{10}$' }
+        - name: x-act-ai-signature
+          in: header
+          required: true
+          description: Lowercase or uppercase hexadecimal HMAC-SHA256 of `<timestamp>.<raw request body>`.
+          schema: { type: string, pattern: '^[0-9a-fA-F]{64}$' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [request_id, user_id, provider, model, status, prompt_tokens, completion_tokens]
+              properties:
+                request_id: { type: string, format: uuid, description: Idempotency key generated for this provider attempt }
+                user_id: { type: string, format: uuid, description: Must match the authenticated ACT ID session }
+                provider: { type: string, enum: [openai, gemini] }
+                model: { type: string, minLength: 1, maxLength: 128 }
+                status: { type: string, enum: [success, provider_error, timeout] }
+                prompt_tokens: { type: [integer, 'null'], minimum: 0, maximum: 10000 }
+                completion_tokens: { type: [integer, 'null'], minimum: 0, maximum: 600 }
+      responses:
+        '200': { description: Usage recorded or an already-recorded idempotency key was replayed }
+        '400': { description: Invalid signed usage payload }
+        '401': { description: Missing, invalid or stale ACT ID/HMAC signature }
+        '403': { description: Signed user does not match the ACT ID session }
+        '405': { description: Only POST is supported }
+        '413': { description: Request body exceeds 4 KiB }
+        '415': { description: JSON content type required }
+        '503': { description: Usage recording service is unavailable }
   /rest/v1/rpc/register_for_event:
     servers:
       - url: https://{project}.supabase.co
@@ -161,6 +215,34 @@ paths:
         '400': { description: Invalid participation request }
         '401': { description: Authentication required }
         '409': { description: Event is closed or matching is finalized }
+  /rest/v1/rpc/consume_act_ai_quota:
+    servers:
+      - url: https://{project}.supabase.co
+        variables:
+          project:
+            default: egzjctpfrwxoaapggglc
+    post:
+      operationId: consumeACTAIQuota
+      summary: Atomically consume server-defined ACT AI quota
+      description: Fixed database caps are 10 requests per authenticated user and 300 requests globally per minute. There are no caller-controlled quota parameters.
+      security:
+        - bearerAuth: []
+          supabaseAnonKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              maxProperties: 0
+      responses:
+        '200':
+          description: Whether both the per-user and global request budget allowed this attempt
+          content:
+            application/json:
+              schema: { type: boolean }
+        '401': { description: Authentication required }
   /rest/v1/rpc/update_my_santa_gift_details:
     servers:
       - url: https://{project}.supabase.co

@@ -110,6 +110,9 @@
 - Added `test:db` and migration static validation.
 - Updated OpenAPI with implemented Supabase gift/registration/participation/recipient RPC contracts.
 - Full repository test suite, build and contract validation pass.
+- Database runner safety: PASS; the runner is local-stack-only and does not accept `ACT_TEST_DATABASE_URL`.
+- Migration review: migration 011 adds global quota, usage idempotency and storage path enforcement.
+- Cross-agent blocker: an existing gift-details pgTAP file still asserts migration 010's integer quota overload and legacy usage RPC signature; it must be updated by Gemini to migration 011 before real pgTAP execution.
 - Remote feature branch matched the live reported branch head.
 - Full `npm test`: PASS.
 - `npm run build`: PASS.

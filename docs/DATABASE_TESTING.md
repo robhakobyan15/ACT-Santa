@@ -1,16 +1,13 @@
 # Isolated database testing
 
-Use only a disposable PostgreSQL/Supabase database. Never point `ACT_TEST_DATABASE_URL` at production.
+`npm run test:db` creates a separate temporary Supabase project under the system temp directory, assigns it a random project ID and database ports, copies only the repository migrations and SQL tests, applies the migrations, and runs pgTAP serially.
 
 ```sh
-export ACT_TEST_DATABASE_URL='postgresql://...isolated-database...'
 npm run test:db
 ```
 
-The runner applies migrations `001` through the latest migration in filename order and executes every `supabase/tests/*.sql` pgTAP file. It returns:
+The runner requires the Supabase CLI and a running Docker daemon. It never links a project, supplies a remote target, reads database credentials, or uses the production Supabase project ID. It removes only its random temporary project and container volume after the test. Other local Supabase stacks are left untouched.
 
-- `PASS` when migrations and SQL tests complete.
-- `FAIL` when migration or SQL test execution fails.
-- `BLOCKED` when `ACT_TEST_DATABASE_URL` or `psql` is unavailable.
+It returns `PASS` after all migrations and SQL test files pass, `FAIL` on setup/migration/test/cleanup failure, and `BLOCKED` when the CLI or Docker daemon is unavailable. A blocked or failed command is never reported as a database pass.
 
-The database must provide Supabase-compatible `auth.users`, `storage.buckets`, and pgTAP. Production migrations and data changes are never attempted by this script.
+The script runs the pgTAP suite with one worker because the test files use shared fixed fixture IDs. It does not test production migration history, provider secrets, OAuth, or hosted RLS behavior.

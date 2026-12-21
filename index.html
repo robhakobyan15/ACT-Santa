@@ -972,7 +972,8 @@
       }
       const paths = {};
       for (const item of files) {
-        const safeName = `${Date.now()}-${crypto.randomUUID()}-${item.file.name.replace(/[^a-zA-Z0-9_.-]/g, "_")}`;
+        const extension = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" }[item.file.type];
+        const safeName = `${Date.now()}-${crypto.randomUUID()}.${extension}`;
         const path = `${user.id}/${safeName}`;
         const { error: uploadError } = await client.storage.from("dress-submissions").upload(path, item.file, {
           upsert: false, contentType: item.file.type

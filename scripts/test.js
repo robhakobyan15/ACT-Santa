@@ -96,6 +96,13 @@ assert.ok(giftHardeningMigration.includes("revoke all on function public.record_
 assert.ok(giftHardeningMigration.includes("allowed_mime_types"));
 assert.ok(giftHardeningMigration.includes("10485760"));
 
+const aiQuotaStorageMigration = await readFile("supabase/migrations/20261221_011_ai_quota_and_storage_hardening.sql", "utf8");
+assert.ok(aiQuotaStorageMigration.includes("create or replace function public.consume_act_ai_quota()"));
+assert.ok(aiQuotaStorageMigration.includes("v_user_count <= 10 and v_global_count <= 300"));
+assert.ok(aiQuotaStorageMigration.includes("revoke all on public.dress_priorities from public, anon, authenticated"));
+assert.ok(aiQuotaStorageMigration.includes("event_registrations_user_created_idx"));
+assert.ok(aiQuotaStorageMigration.includes("storage.filename(name)"));
+
 const adminMigration = await readFile("supabase/migrations/20261217_005_admin_management.sql", "utf8");
 assert.ok(adminMigration.includes("profiles organizer read"));
 assert.ok(adminMigration.includes("santa participant organizer read"));

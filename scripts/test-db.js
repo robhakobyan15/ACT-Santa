@@ -1,50 +1,82 @@
+import { randomBytes } from "node:crypto";
+import { mkdtemp, mkdir, cp, readFile, writeFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
-import { readdirSync } from "node:fs";
-import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
-const databaseUrl = process.env.ACT_TEST_DATABASE_URL?.trim();
-if (!databaseUrl) {
-  console.error("BLOCKED: ACT_TEST_DATABASE_URL is required for isolated database tests.");
+const repoRoot = resolve(fileURLToPath(new URL("..", import.meta.url)));
+const supabaseCli = process.env.SUPABASE_BIN || "supabase";
+const cliProbe = spawnSync(supabaseCli, ["--version"], { encoding: "utf8", stdio: "ignore" });
+if (cliProbe.error || cliProbe.status !== 0) {
+  console.error("BLOCKED: Supabase CLI is unavailable. Install it locally before running isolated database tests.");
+  process.exit(2);
+}
+const dockerProbe = spawnSync("docker", ["info"], { encoding: "utf8", stdio: "ignore" });
+if (dockerProbe.error || dockerProbe.status !== 0) {
+  console.error("BLOCKED: Docker is unavailable or its daemon is not running; no database was started.");
   process.exit(2);
 }
 
-const psql = process.env.PSQL_BIN || "psql";
-const probe = spawnSync(psql, ["--version"], { encoding: "utf8" });
-if (probe.error || probe.status !== 0) {
-  console.error("BLOCKED: psql is unavailable or cannot start.");
-  process.exit(2);
-}
+const projectId = `acttest${randomBytes(6).toString("hex")}`;
+const tempRoot = await mkdtemp(join(tmpdir(), "act-santa-db-test-"));
+const workdir = join(tempRoot, "project");
+const tempSupabase = join(workdir, "supabase");
+let startAttempted = false;
+let testSucceeded = false;
+let cleanupSucceeded = true;
 
-const migrations = readdirSync("supabase/migrations")
-  .filter(file => /^\d.*\.sql$/.test(file))
-  .sort();
-
-for (const file of migrations) {
-  const result = spawnSync(psql, [databaseUrl, "-v", "ON_ERROR_STOP=1", "-f", join("supabase/migrations", file)], {
+function run(args, label, { showOutput = false } = {}) {
+  const result = spawnSync(supabaseCli, [...args, "--workdir", workdir], {
+    cwd: repoRoot,
     encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"]
+    env: { ...process.env, SUPABASE_STACK: projectId },
+    maxBuffer: 16 * 1024 * 1024
   });
-  if (result.status !== 0) {
-    console.error(`FAIL: migration ${file} failed.`);
-    if (result.stderr) console.error(result.stderr.slice(0, 4000));
-    process.exit(1);
+  if (result.error) {
+    console.error(`FAIL: ${label} could not start (${result.error.code || "process error"}).`);
+    return false;
   }
+  if (result.status !== 0) {
+    console.error(`FAIL: ${label} exited with status ${result.status ?? "unknown"}.`);
+    if (showOutput && result.stdout) console.error(result.stdout.slice(-8000));
+    if (showOutput && result.stderr) console.error(result.stderr.slice(-4000));
+    return false;
+  }
+  if (showOutput && result.stdout) process.stdout.write(result.stdout);
+  if (showOutput && result.stderr) process.stdout.write(result.stderr);
+  return true;
 }
 
-const testFiles = readdirSync("supabase/tests")
-  .filter(file => file.endsWith(".sql"))
-  .sort();
-for (const file of testFiles) {
-  const result = spawnSync(psql, [databaseUrl, "-v", "ON_ERROR_STOP=1", "-f", join("supabase/tests", file)], {
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"]
-  });
-  if (result.status !== 0) {
-    console.error(`FAIL: SQL test ${file} failed.`);
-    if (result.stderr) console.error(result.stderr.slice(0, 4000));
-    process.exit(1);
+try {
+  await mkdir(tempSupabase, { recursive: true });
+  const originalConfig = await readFile(join(repoRoot, "supabase/config.toml"), "utf8");
+  const config = originalConfig.replace(/^project_id\s*=\s*"[^"]+"/m, `project_id = "${projectId}"`);
+  if (config === originalConfig) throw new Error("Supabase config is missing a replaceable project_id.");
+  if (/^\[db\]/m.test(config)) throw new Error("Temporary database port override needs review because config already defines [db].");
+  const dbPort = 40000 + randomBytes(2).readUInt16BE(0) % 18000;
+  const isolatedConfig = `${config.trimEnd()}\n\n[db]\nport = ${dbPort}\nshadow_port = ${dbPort + 1}\n`;
+  await writeFile(join(tempSupabase, "config.toml"), isolatedConfig, { mode: 0o600 });
+  await cp(join(repoRoot, "supabase/migrations"), join(tempSupabase, "migrations"), { recursive: true });
+  await cp(join(repoRoot, "supabase/tests"), join(tempSupabase, "tests"), { recursive: true });
+
+  startAttempted = true;
+  const excluded = "imgproxy,mailpit,studio,analytics,vector,edge-runtime,postgres-meta,supavisor";
+  if (!run(["start", "--exclude", excluded], "isolated Supabase start")) process.exitCode = 1;
+  else if (!run(["test", "db", "--jobs", "1"], "pgTAP database suite", { showOutput: true })) process.exitCode = 1;
+  else {
+    testSucceeded = true;
+    console.log("PASS: all migrations applied by the isolated local Supabase stack and every pgTAP file passed.");
   }
-  process.stdout.write(`PASS: ${file}\n`);
+} catch (error) {
+  console.error(`FAIL: isolated database setup failed (${error instanceof Error ? error.message : "unknown error"}).`);
+  process.exitCode = 1;
+} finally {
+  if (startAttempted) {
+    cleanupSucceeded = run(["stop", "--no-backup"], "isolated Supabase cleanup");
+  }
+  if (cleanupSucceeded) await rm(tempRoot, { recursive: true, force: true });
+  else console.error(`FAIL: the temporary project files remain at ${tempRoot}; its isolated stack may need cleanup.`);
 }
 
-console.log(`PASS: applied ${migrations.length} migrations and ran ${testFiles.length} SQL test files on the isolated ACT_TEST_DATABASE_URL.`);
+if (!testSucceeded && process.exitCode !== 1) process.exitCode = 1;
