@@ -27,7 +27,7 @@ Updated 2026-12-18. “Connected” means an actual authorized provider call suc
 - Checked environment variable presence without reading or printing values in the previous phase: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`, `NETLIFY_AUTH_TOKEN`, `ACT_AI_PROVIDER`, and `ACT_AI_MODEL` were absent. This phase adds `GITHUB_TOKEN`, `GITHUB_REPOSITORY`, and `NETLIFY_SITE_ID` as backend names; configure only in Netlify settings. No secret values are recorded here.
 - The `supabase` and `netlify` CLIs are not installed on PATH.
 - The active MCP tool list includes GitHub but no Supabase or Netlify tools. The official Supabase and Netlify integrations were surfaced previously but remain unconnected. Remote credentials may still exist in their dashboards; this session cannot inspect them until connected.
-- GitHub MCP repository metadata is readable, and shell publishing is available through the existing credential. The remote feature branch is currently at `4adfcb4`; local integration commit `663a80f` awaits publication. No PR exists remotely.
+- GitHub MCP repository metadata is readable, and shell publishing succeeded through the existing credential. The remote feature branch is at `b2ddfa70583b3414be46005b184b54f1a508b4e2`; integration commit `663a80f` is included. GitHub Actions run `50777641158` passed. No PR exists remotely.
 
 ## Secret inventory from current code
 
