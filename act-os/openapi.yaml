@@ -64,12 +64,59 @@ paths:
         '502': { description: Provider returned an error }
         '503': { description: 'Identity, role, or audit persistence unavailable' }
         '504': { description: Provider check timed out }
+  /functions/v1/record-integration-check:
+    servers:
+      - url: https://{project}.supabase.co
+        description: Supabase Edge Functions deployment
+        variables:
+          project:
+            default: egzjctpfrwxoaapggglc
+    post:
+      operationId: recordIntegrationCheck
+      summary: Record a normalized integration check
+      description: >-
+        The Edge Function requires a valid ACT ID JWT (gateway verify_jwt=true) and independently
+        checks that the user is an organizer or admin. It derives the audit actor from the verified
+        identity; clients cannot supply an actor ID. The Supabase service-role key stays in Edge
+        Function secrets and is never accepted from callers.
+      security:
+        - bearerAuth: []
+          supabaseAnonKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [provider, status, duration_ms, http_status]
+              properties:
+                provider:
+                  type: string
+                  enum: [supabase, openai, gemini, github, netlify, act-santa, act-portal, act-college, act-esports]
+                status:
+                  type: string
+                  enum: [not_configured, awaiting_authorization, connected, healthy, degraded, rate_limited, permission_denied, authentication_expired, error, disabled]
+                duration_ms: { type: integer, minimum: 0, maximum: 60000 }
+                http_status: { type: [integer, 'null'], minimum: 100, maximum: 599 }
+      responses:
+        '200': { description: Normalized integration check recorded }
+        '400': { description: Invalid request or unsupported properties }
+        '401': { description: Missing or invalid ACT ID session }
+        '403': { description: Organizer or administrator role required }
+        '405': { description: Only POST is supported }
+        '503': { description: Identity, role, or audit persistence unavailable }
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: Supabase JWT
+    supabaseAnonKey:
+      type: apiKey
+      in: header
+      name: apikey
+      description: Public Supabase anon key; never a service-role key.
   schemas:
     Integration:
       type: object
