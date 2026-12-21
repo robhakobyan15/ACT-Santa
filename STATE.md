@@ -6,7 +6,8 @@ Updated 2026-12-18.
 
 - Shared multi-agent coordination started on branch `feat/act-santa-phase1-hardening`.
 - Local and remote feature HEAD verified as `4adfcb4c1b510dd4e1af09a5d98e2caba83d8da4`.
-- `feat/act-santa-phase1-hardening` is published at `4adfcb4c1b510dd4e1af09a5d98e2caba83d8da4`, matching local HEAD and `origin/feat/act-santa-phase1-hardening`.
+- `feat/act-santa-phase1-hardening` was published at `4adfcb4c1b510dd4e1af09a5d98e2caba83d8da4`.
+- Shared integration commit `663a80f6840c1d35a8cceccf5ed7b995aec8f679` is present locally and is awaiting final remote publication.
 - GitHub Actions runs `50758905393`, `50759154468`, and `50759340315` completed successfully for the published feature branch.
 - Remote `main` remains `bbcb4d935c61d1834b23f224fdbf5731818dbb1e`; the feature branch is 16 commits ahead.
 - CI verified locked dependency installation, build, project tests, OpenAPI lint, and JavaScript syntax checks.
@@ -17,7 +18,7 @@ Updated 2026-12-18.
 - Updated `.env.example`, `INTEGRATIONS.md`, and the admin status text to describe the reduced credential scope. No production Supabase function was deployed and no migration was applied.
 - After this change `npm test`, `npm run build`, `npm run validate:openapi`, JavaScript syntax checks, and `git diff --check` passed. The new Edge Function was exercised only with mocks; no provider or database connection was live-verified.
 - Publication status: the feature branch is published and its latest observed CI run passed. No Draft PR exists. Production Supabase, Netlify, OAuth, and provider configuration remain unverified.
-- The feature branch is 16 commits ahead of `origin/main` (`bbcb4d935c61d1834b23f224fdbf5731818dbb1e`). Shared documentation and agent-report changes are currently uncommitted; preserve them for the designated integration owner.
+- The feature branch is 18 commits ahead of `origin/main` (`bbcb4d935c61d1834b23f224fdbf5731818dbb1e`) after the shared integration commit. Shared work is represented in commit `663a80f`; the designated integration owner will publish it after final validation.
 
 - Preserved the existing uncommitted tree in a safety stash, created `feat/act-santa-phase1-hardening` from the verified development HEAD `52c695744a998d3b3a1c7ef9dfed5c98b6697b1c`, and restored the worktree changes. The safety stash is retained.
 - Committed the implementation as `f1acdb5` (`Harden Secret Santa matching and ACT OS registry`) and the verification record as `e18aa7a`.
