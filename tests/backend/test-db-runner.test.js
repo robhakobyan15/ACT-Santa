@@ -20,11 +20,12 @@ import { appendFileSync, readFileSync, existsSync } from "node:fs";
 const args = process.argv.slice(2);
 if (args[0] === "--version") process.exit(0);
 const workdirIndex = args.indexOf("--workdir");
-if (workdirIndex < 0) process.exit(21);
+if (workdirIndex !== 0) process.exit(21);
 const workdir = args[workdirIndex + 1];
+const command = args[2];
 const config = readFileSync(workdir + "/supabase/config.toml", "utf8");
 if (!/project_id = "acttest[0-9a-f]{12}"/.test(config) || !/port = [45][0-9]{4}/.test(config)) process.exit(22);
-if (args[0] === "start") {
+if (command === "start") {
   if (!existsSync(workdir + "/supabase/migrations/20261216_001_act_santa.sql")) process.exit(23);
   if (!existsSync(workdir + "/supabase/tests/secret_santa_hardening.test.sql")) process.exit(24);
 }
@@ -44,7 +45,7 @@ if (args[0] === "test") process.stdout.write("ok 1 - synthetic pgTAP output\\n")
   assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`);
   assert.match(result.stdout, /PASS: all migrations applied by the isolated local Supabase stack/);
   const calls = (await readFile(logPath, "utf8")).trim().split("\n").map(line => JSON.parse(line));
-  assert.deepEqual(calls.map(call => call.args[0]), ["start", "test", "stop"]);
+  assert.deepEqual(calls.map(call => call.args[2]), ["start", "test", "stop"]);
   const excludedServices = calls[0].args[calls[0].args.indexOf("--exclude") + 1];
   assert.ok(excludedServices.includes("studio"), "the isolated test stack should skip Studio");
   assert.ok(!excludedServices.includes("storage-api") && !excludedServices.includes("gotrue"), "Auth and Storage services must initialize their local database schemas");

@@ -27,7 +27,7 @@ let testSucceeded = false;
 let cleanupSucceeded = true;
 
 function run(args, label, { showOutput = false } = {}) {
-  const result = spawnSync(supabaseCli, [...args, "--workdir", workdir], {
+  const result = spawnSync(supabaseCli, ["--workdir", workdir, ...args], {
     cwd: repoRoot,
     encoding: "utf8",
     env: { ...process.env, SUPABASE_STACK: projectId },
