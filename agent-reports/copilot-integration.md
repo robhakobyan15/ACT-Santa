@@ -124,3 +124,10 @@
 - `git diff --check` — PASS.
 - `supabase/tests/santa_gift_details.test.sql` and other pgTAP tests remain NOT RUN because no isolated PostgreSQL/Supabase runtime is available. No migration was applied or function deployed.
 - At validation time, local HEAD and `origin/feat/act-santa-phase1-hardening` both equaled `460d0e0aef961e95dd81903e5bf05b6bd1781a3c`; `origin/main` was `bbcb4d935c61d1834b23f224fdbf5731818dbb1e`. GitHub PR search found no matching PR. `gh` is unavailable. `.vscode/` remains untracked and excluded.
+
+## Release Git result
+
+- Created local integration commit `cad6d57505e5e7a7645808d931a674622aba6c59` (`Integrate ACT Santa 5.0 frontend and gift details`). The untracked `.vscode/` directory was excluded.
+- Normal non-force push was attempted and failed: `fatal: could not read Username for 'https://github.com': Device not configured`.
+- No PR was created because the new commit is not on the remote branch; an available PR write tool cannot make a correct PR from the stale remote HEAD. Remote feature remains at the pre-integration commit until GitHub authentication is available.
+- No force push, history rewrite, production migration, or deployment was performed.
