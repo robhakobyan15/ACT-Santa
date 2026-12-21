@@ -97,6 +97,8 @@
 ## Final ACT Santa 5.0 integration pass
 
 - Live branch and HEAD: `feat/act-santa-phase1-hardening` at `85c3a4a7d715f842cbb76a5d6aef44b7841820a2`.
+- Published integration commit: `32fca4746b0ae3219d32af3cb53bf4ce8079e295`.
+- GitHub Actions run `50780289355`: PASS.
 - Remote feature branch matched the live reported branch head.
 - Full `npm test`: PASS.
 - `npm run build`: PASS.

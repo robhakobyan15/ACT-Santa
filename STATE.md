@@ -11,6 +11,8 @@ Updated 2026-12-18.
 - Shared test suite now validates legacy and separated dress-submission image-path persistence.
 - `npm test`, `npm run build`, `npm run validate:openapi`, and `git diff --check` pass locally.
 - No live Supabase migration, live database RLS check, live OAuth, provider request, Netlify preview, or production deployment was performed.
+- Integration commit `32fca4746b0ae3219d32af3cb53bf4ce8079e295` is published on `feat/act-santa-phase1-hardening`.
+- GitHub Actions run `50780289355` completed successfully for the ACT Santa 5.0 integration commit.
 - Copilot integration audit resumed in the shared workspace.
 - Concurrent frontend implementation is present in `index.html`, `frontend/registration.js`, and `tests/frontend/registration.test.js`; it was preserved and not overwritten.
 - Shared `npm test` now includes the frontend registration payload test.
