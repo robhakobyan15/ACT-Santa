@@ -167,7 +167,7 @@ begin
     insert into public.audit_logs(actor_id, action, entity, entity_id)
       values (v_actor, 'secret_santa_finalize', 'event', p_event_id::text);
     return jsonb_build_object('finalized', true);
-  end;
+  end if;
 
   if exists (
     select 1 from public.santa_assignments

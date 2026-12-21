@@ -26,6 +26,16 @@ assert.match(quotaAndStorage, /v_user_count <= 10 and v_global_count <= 300/);
 assert.match(quotaAndStorage, /ai_usage_request_id_unique/);
 assert.match(quotaAndStorage, /event_registrations_user_created_idx/);
 assert.match(quotaAndStorage, /storage\.filename\(name\)/);
+
+const matchingHardening = readFileSync(
+  "supabase/migrations/20261217_002_security_hardening.sql",
+  "utf8"
+);
+assert.doesNotMatch(
+  matchingHardening,
+  /jsonb_build_object\('finalized', true\);\s*end;/,
+  "Migration 002 must close its PL/pgSQL IF block with END IF"
+);
 assert.match(quotaAndStorage, /drop function if exists public\.consume_act_ai_quota\(integer\)/);
 assert.doesNotMatch(
   quotaAndStorage,
