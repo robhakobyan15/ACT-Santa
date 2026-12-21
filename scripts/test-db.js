@@ -65,8 +65,29 @@ try {
   if (!run(["start", "--exclude", excluded], "isolated Supabase start")) process.exitCode = 1;
   else {
     await cp(join(repoRoot, "supabase/migrations"), join(tempSupabase, "migrations"), { recursive: true });
+    const clearHistory = spawnSync("docker", [
+      "exec",
+      `supabase_db_${projectId}`,
+      "psql",
+      "-U",
+      "postgres",
+      "-d",
+      "postgres",
+      "-v",
+      "ON_ERROR_STOP=1",
+      "-c",
+      "truncate table supabase_migrations.schema_migrations;"
+    ], { encoding: "utf8", stdio: "ignore" });
+    if (clearHistory.error || clearHistory.status !== 0) {
+      console.error("FAIL: disposable Supabase migration history could not be reset.");
+      process.exitCode = 1;
+    }
+    if (process.exitCode === 1) {
+      // Stop below; do not run migrations or pgTAP in an uncleared temp stack.
+    } else {
     if (!run(["db", "reset", "--local", "--no-seed"], "isolated local migration reset")) process.exitCode = 1;
     else if (!run(["test", "db", "--jobs", "1"], "pgTAP database suite", { showOutput: true })) process.exitCode = 1;
+    }
   }
   if (process.exitCode !== 1) {
     testSucceeded = true;
