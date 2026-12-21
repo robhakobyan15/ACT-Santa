@@ -65,10 +65,16 @@ try {
   if (!run(["start", "--exclude", excluded], "isolated Supabase start")) process.exitCode = 1;
   else {
     await cp(join(repoRoot, "supabase/migrations"), join(tempSupabase, "migrations"), { recursive: true });
-    const containers = spawnSync("docker", ["ps", "--format", "{{.Names}}"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
-    const dbContainer = containers.status === 0
-      ? String(containers.stdout || "").split(/\r?\n/).map(name => name.trim()).find(name => /^supabase_db_/.test(name))
-      : null;
+    let dbContainer = null;
+    for (let attempt = 0; attempt < 30 && !dbContainer; attempt += 1) {
+      const containers = spawnSync("docker", ["ps", "--format", "{{.Names}}"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+      dbContainer = containers.status === 0
+        ? String(containers.stdout || "").split(/\r?\n/).map(name => name.trim()).find(name =>
+            /^supabase_db_/i.test(name) || /postgres/i.test(name)
+          )
+        : null;
+      if (!dbContainer) await new Promise(resolve => setTimeout(resolve, 500));
+    }
     let clearHistory = { status: 1, error: null };
     if (dbContainer) {
       clearHistory = spawnSync("docker", [
