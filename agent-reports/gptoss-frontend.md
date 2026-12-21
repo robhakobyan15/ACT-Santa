@@ -1,30 +1,52 @@
-# GPT-OSS frontend report
+# GPT-OSS Frontend Report
 
-## Scope reviewed
+## Scope and files
 
-Reviewed the ACT ID dialog and the Admin Center Integration Center in `index.html`, with the shared project status and integration contract docs as context. The current working tree is on `feat/act-santa-phase1-hardening` at `4adfcb4c1b510dd4e1af09a5d98e2caba83d8da4`; `.vscode/` and existing coordination/documentation changes were preserved.
+Implemented the ACT Santa frontend work in the shared working tree. Changed:
 
-## Implementation
+- `index.html`
+- `frontend/registration.js`
+- `tests/frontend/registration.test.js`
 
-No frontend code changes made. The inspected integration panel uses text nodes for provider data, adds `noopener noreferrer` to external documentation links, disables tests when the backend reports audit configuration unavailable, and sends only the documented provider/action fields with the user's ACT ID bearer session.
+Added cross-agent static UI contract coverage in `tests/frontend/ui-contract.test.js` was integrated into `npm test` by Copilot; I did not modify `package.json`.
 
-I did not find a frontend defect with enough repository evidence to justify changing UI behavior during parallel work. No endpoint or request-schema changes are needed from the frontend.
+## Implemented
 
-## Files
+- Added a responsive mobile navigation toggle with expanded state, link-close behavior and visible keyboard focus.
+- Replaced hard-coded public event date/time with published event data, and added published announcements with safe text rendering and explicit empty/error states.
+- Added signed-in notification and event-history views scoped to the current user.
+- Hide the admin section until the signed-in role is read; clear it on sign-out. Admin actions still rely on backend authorization. Added admin views/actions for users and roles (read-only), events, announcements, catalog, AI usage, audit history, registration/moderation, application registry and integration status.
+- Replaced blocking alert/confirm/prompt calls with accessible in-page/custom-dialog interactions.
+- Read the real dress catalog from Supabase with search, collection filters and paging. Avoid displaying starter examples as live data when a configured catalog query fails. Added RLS-backed catalog item creation and visibility controls.
+- Added separate personal and inspiration image uploads with validation, distinct private object paths, signed owner image URLs, cleanup after failed inserts, editing of pending submission text, and personal submissions as ranked choices.
+- Improved favorite and ranked-choice persistence with authenticated writes, rollback/error feedback and submission ID support.
+- Fixed registration form value capture before asynchronous submission and kept form contents unless registration succeeds.
+- Added ACT ID password recovery completion, clearer loading/error states, and modal close behavior after successful authentication.
+- Added Secret Santa wishlist, gift preferences and notes controls with loading/error state. Frontend calls `update_my_santa_gift_details(p_event_id, p_wishlist, p_gift_preferences, p_notes)`; backend migration 009 defines the guarded authenticated RPC. Recipient reveal remains sourced from the existing participant-specific backend operation.
+- Kept application links accurately labelled as independent external applications; no SSO or Portal embedding is claimed.
 
-- Reviewed: `index.html`
-- Created/updated only this report: `agent-reports/gptoss-frontend.md`
+## API and contract requirements
 
-## API requirements
+- Secret Santa gift details depend on migration 009's four-argument `update_my_santa_gift_details` RPC. Backend owner confirmed this signature and its own-participant, pre-finalization checks. Migration application/runtime access remains unverified.
+- Existing Supabase tables/RPCs used include published `events`, `announcements`, owner-scoped `notifications` and `event_registrations`, `dress_catalog`, `dress_favorites`, `dress_submissions`, `dress_priorities`, profile/auth operations, Secret Santa participation/reveal operations, and existing admin functions. No API/OpenAPI change was requested from Copilot.
+- ACT Portal source/API and an official SSO contract are unavailable. Portal entry requires its owner to add a link/launch route to a verified ACT Santa deployment and define any supported ACT ID SSO handoff. The provided Netlify URL was not accessible through the browser verification tool, so its identity is unverified. Portal access itself returned no readable page content in that tool.
 
-None. Existing Integration Hub contract remains unchanged.
+## Accessibility and responsive review
 
-## Blockers / cross-agent notes
-
-- No dedicated frontend test directory or browser test tooling is present, so the UI paths cannot be independently exercised without introducing shared test/dependency changes.
-- `STATE.md` and `INTEGRATIONS.md` contain conflicting publication-state statements (including whether the feature branch is published and whether a remote branch/CI run exists). This is outside frontend ownership; Copilot should reconcile them with verified remote evidence.
+- Added semantic buttons, `aria-expanded`/`aria-pressed`, live status regions, focus-visible styling, safe text insertion, dialog-based text/confirmation interactions, and scrollable admin/table containers.
+- Reviewed responsive CSS and mobile navigation behavior statically. No browser/device or screen-reader session was available, so runtime accessibility and no-overflow behavior are not claimed as verified.
 
 ## Tests and verification
 
-- `git status --short --branch`, current branch, and HEAD inspected before review.
-- No frontend changes, tests, dependency installation, build, or Git operation performed.
+- `node tests/frontend/registration.test.js` — passed.
+- `node tests/frontend/ui-contract.test.js` — passed.
+- Parsed both inline scripts from `index.html` with `new Function` — passed.
+- `git diff --check` for frontend-owned files — passed.
+- No browser end-to-end test, live Supabase query, OAuth flow, storage upload, actual Portal integration, or deployed preview was performed. No mocked/static check is presented as live connectivity evidence.
+
+## Blockers
+
+- Apply and verify migrations 008/009 in an isolated Supabase test environment before relying on the new image-path columns or gift details RPC.
+- Verify real event/announcement/catalog/admin data, auth flows, storage policy and recipient privacy against a non-production test project.
+- ACT Portal owner must provide the integration route and any supported SSO/API contract. Deployment destination must be verified before adding a production Portal link.
+- Full-project validation and release operations belong to Copilot after all implementation handoffs; no commit, push, migration apply, or deployment was performed by this agent.

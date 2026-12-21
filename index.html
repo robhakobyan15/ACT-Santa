@@ -147,6 +147,8 @@
 
   .ideas { margin-top: 22px; display: grid; gap: 10px; }
   .idea { background: var(--surface-2); border-radius: 14px; padding: 12px 14px; display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+  .idea-images { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .idea-images img { width: min(180px, 100%); max-height: 160px; object-fit: cover; border-radius: 10px; }
   .status { font-size: .75rem; font-weight: 800; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; background: rgba(242,193,78,.18); color: var(--gold); }
 
   /* Launcher */
@@ -210,6 +212,7 @@
     <ul id="nav-links">
       <li><a href="#about">About</a></li>
       <li><a href="#program">Program</a></li>
+      <li><a href="#announcements">Announcements</a></li>
       <li><a href="#dress">Dress code</a></li>
       <li><a href="#secret-santa">Secret Santa</a></li>
       <li><a href="#ai-assistant">ACT AI</a></li>
@@ -225,12 +228,12 @@
 
 <header class="hero" id="top">
   <div class="wrap">
-    <div class="eyebrow">Costume party · December 30</div>
-    <h1>Christmas <em>Party</em></h1>
+    <div class="eyebrow">ACT Santa</div>
+    <h1 id="event-name">Christmas Party</h1>
     <p class="sub">One festive day where everyone shows up in costume: hero, villain, elf or legend. Students and teachers, together.</p>
     <div class="facts">
-      <div class="fact"><small>Date</small><strong>December 30</strong></div>
-      <div class="fact"><small>Time</small><strong>9:00 AM – 6:00 / 8:00 PM</strong></div>
+      <div class="fact"><small>Date</small><strong id="event-date">Awaiting published event</strong></div>
+      <div class="fact"><small>Time</small><strong id="event-time">Shown when event details are published</strong></div>
       <div class="fact"><small>Place</small><strong>ACT College</strong></div>
       <div class="fact"><small>Entry</small><strong>By registration</strong></div>
     </div>
@@ -281,7 +284,7 @@
   <div class="wrap">
     <div class="eyebrow">Dress code</div>
     <h2>Pick your costume</h2>
-    <p>Browse the catalog, save favorites, and rank up to three choices. You can also submit your own idea for organizer approval.</p>
+    <p>Browse the catalog, save favorites, and rank up to three choices. Personal submissions can also join your ranked choices after you sign in.</p>
 
     <div class="rules">
       <div class="card"><h3>Costume required</h3><p>Any character, era or idea works: Santa, elf, movie hero or your own concept.</p></div>
@@ -290,12 +293,18 @@
     </div>
 
     <div class="toolbar">
-      <input class="search" id="search" type="search" placeholder="Search costumes…" aria-label="Search costumes">
+          <input class="search" id="search" type="search" placeholder="Search outfit names…" aria-label="Search outfit names">
       <div class="chips" id="chips" role="group" aria-label="Filter by collection"></div>
     </div>
 
     <div class="catalog" id="catalog"></div>
     <div class="empty" id="empty" hidden>No costumes match your search.</div>
+    <p class="notice" id="catalog-status" role="status"></p>
+    <div class="table-actions" id="catalog-pager" hidden>
+      <button class="btn small ghost" id="catalog-previous" type="button">Previous page</button>
+      <span id="catalog-page-label" aria-live="polite"></span>
+      <button class="btn small ghost" id="catalog-next" type="button">Next page</button>
+    </div>
 
     <div class="picks">
       <h3>Your ranked choices</h3>
@@ -331,10 +340,10 @@
   <div class="wrap">
     <div class="eyebrow">Secret Santa</div>
     <h2>Give thoughtfully. Keep the mystery.</h2>
-    <p>Sign in to join an event, save a wishlist and receive a private recipient assignment after matching.</p>
+    <p id="santa-event-info">Event information appears when an organizer publishes it. Sign in to join, save a wishlist and receive a private recipient assignment after matching.</p>
     <div class="secret-grid" style="margin-top:24px">
       <div class="card"><h3>Your participation</h3><p id="santa-status" role="status" aria-live="polite">Sign in to view your status.</p><button class="btn" id="join-santa" type="button">Sign in to join</button><button class="btn small ghost" id="leave-santa" type="button" hidden>Leave event</button></div>
-      <div class="card"><h3>Your wishlist</h3><label>Gift preferences<textarea id="santa-wishlist" maxlength="500" placeholder="Examples: books, stationery, size or favorite stores"></textarea></label><button class="btn small ghost" id="save-wishlist" type="button">Save wishlist</button></div>
+      <div class="card"><h3>Your wishlist</h3><label>Wishlist<textarea id="santa-wishlist" maxlength="500" placeholder="Gift ideas, favorite stores or sizes"></textarea></label><label>Gift preferences<textarea id="santa-gift-preferences" maxlength="3000" placeholder="One preference per line"></textarea></label><label>Gift notes for your Secret Santa<textarea id="santa-gift-notes" maxlength="1000" placeholder="Shared with your assigned giver after matching is finalized"></textarea></label><button class="btn small ghost" id="save-wishlist" type="button">Save Secret Santa details</button></div>
       <div class="card assignment"><h3>Your recipient</h3><p id="santa-recipient">Assignments are private and appear only after organizers finalize matching.</p></div>
     </div>
   </div>
@@ -410,7 +419,7 @@
   </div>
 </section>
 
-<section id="admin" style="background: var(--surface)">
+<section id="admin" style="background: var(--surface)" hidden>
   <div class="wrap">
     <div class="eyebrow">Administration</div>
     <h2>ACT Santa control center</h2>
@@ -483,7 +492,7 @@
 </dialog>
 
 <footer>
-  <div class="wrap">Christmas Party · Application details are visible to organizers only.</div>
+  <div class="wrap">ACT Santa · External ACT applications keep their own sign-in and ownership.</div>
 </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
@@ -507,8 +516,11 @@
     { id: 12, name: "Time Traveler", collection: "Original", art: "⏳", bg: "linear-gradient(135deg,#ad8b28,#4a3a0c)", desc: "Any era, any century. Make up your own story." }
   ];
   const MAX_PICKS = 3;
+  const STARTER_COLLECTIONS = ["Christmas", "Characters", "Movies", "Legends", "Original"];
 
-  const state = { filter: "All", query: "", picks: [], favorites: new Set(), ideas: [], role: "student" };
+  const state = { filter: "All", query: "", picks: [], favorites: new Set(), ideas: [], role: "student", catalogPage: 0, catalogTotal: 0 };
+  const catalogCache = new Map(COSTUMES.map(item => [String(item.id), item]));
+  const CATALOG_PAGE_SIZE = 24;
 
   const $ = (sel) => document.querySelector(sel);
   const el = (tag, props = {}, ...children) => {
@@ -521,12 +533,17 @@
   function renderChips() {
     const wrap = $("#chips");
     wrap.innerHTML = "";
-    const collections = ["All", ...new Set(COSTUMES.map(costume => costume.collection).filter(Boolean))];
-    if (!collections.includes(state.filter)) state.filter = "All";
+    const collections = ["All", ...new Set([...STARTER_COLLECTIONS, ...COSTUMES.map(costume => costume.collection).filter(Boolean)])];
+    if (state.filter !== "All" && !collections.includes(state.filter)) collections.push(state.filter);
     collections.forEach((c) => {
       const b = el("button", { type: "button", className: "chip" + (state.filter === c ? " active" : ""), textContent: c });
       b.setAttribute("aria-pressed", String(state.filter === c));
-      b.addEventListener("click", () => { state.filter = c; renderChips(); renderCatalog(); });
+      b.addEventListener("click", () => {
+        state.filter = c;
+        renderChips();
+        renderCatalog();
+        window.ACT_FILTER_DRESS_CATALOG?.(state.query, state.filter);
+      });
       wrap.append(b);
     });
   }
@@ -574,32 +591,30 @@
     }
     if (state.savingPicks) return;
     state.savingPicks = true;
-    const { data: { user } } = await client.auth.getUser();
-    if (!user) {
-      $("#picks-notice").textContent = "Sign in to save ranked choices.";
-      state.savingPicks = false;
-      return;
-    }
     const previous = [...state.picks];
-    const i = state.picks.findIndex(item => String(item) === String(id));
-    const notice = $("#picks-notice");
-    if (i >= 0) {
-      state.picks.splice(i, 1);
-      notice.textContent = "";
-    } else if (state.picks.length >= MAX_PICKS) {
-      notice.textContent = `You can rank up to ${MAX_PICKS} choices. Remove one first.`;
+    try {
+      const { data: { user } } = await client.auth.getUser();
+      if (!user) {
+        $("#picks-notice").textContent = "Sign in to save ranked choices.";
+        return;
+      }
+      const i = state.picks.findIndex(item => String(item) === String(id));
+      const notice = $("#picks-notice");
+      if (i >= 0) state.picks.splice(i, 1);
+      else if (state.picks.length >= MAX_PICKS) {
+        notice.textContent = `You can rank up to ${MAX_PICKS} choices. Remove one first.`;
+        return;
+      } else state.picks.push(id);
+      renderCatalog();
+      if (await persistPicks()) notice.textContent = "Ranked choices saved.";
+      else state.picks = previous;
+    } catch {
+      state.picks = previous;
+      $("#picks-notice").textContent = "Ranked choices could not be saved. Please try again.";
+    } finally {
       state.savingPicks = false;
-      return;
-    } else {
-      state.picks.push(id);
-      notice.textContent = "";
+      renderCatalog();
     }
-    renderCatalog();
-    const saved = await persistPicks();
-    if (!saved) state.picks = previous;
-    else notice.textContent = "Ranked choices saved.";
-    state.savingPicks = false;
-    renderCatalog();
   }
 
   async function persistPicks() {
@@ -644,47 +659,47 @@
       $("#picks-notice").textContent = "Sign in to save favorites.";
       return;
     }
-    const { data: { user } } = await client.auth.getUser();
-    if (!user) {
-      $("#picks-notice").textContent = "Sign in to save favorites.";
-      return;
+    try {
+      const { data: { user } } = await client.auth.getUser();
+      if (!user) {
+        $("#picks-notice").textContent = "Sign in to save favorites.";
+        return;
+      }
+      const key = String(id);
+      const wasSaved = state.favorites.has(key);
+      wasSaved ? state.favorites.delete(key) : state.favorites.add(key);
+      renderCatalog();
+      await persistFavorite(key, !wasSaved, user.id);
+    } catch {
+      $("#picks-notice").textContent = "Favorite changes could not be saved. Please try again.";
     }
-    const key = String(id);
-    const wasSaved = state.favorites.has(key);
-    wasSaved ? state.favorites.delete(key) : state.favorites.add(key);
-    renderCatalog();
-    await persistFavorite(key, !wasSaved);
   }
 
-  async function persistFavorite(id, saved) {
+  async function persistFavorite(id, saved, userId) {
     const client = window.ACT_SUPABASE;
     if (!client) return;
-    const { data: { user } } = await client.auth.getUser();
-    if (!user) {
-      state.favorites.delete(id);
-      renderCatalog();
-      $("#picks-notice").textContent = "Sign in to save favorites.";
-      return;
-    }
     const query = client.from("dress_favorites")
       .delete()
-      .eq("user_id", user.id)
+      .eq("user_id", userId)
       .eq("catalog_slug", String(id));
-    const result = saved
-      ? await client.from("dress_favorites").insert({ user_id: user.id, catalog_slug: String(id) })
-      : await query;
-    if (result.error) {
+    try {
+      const result = saved
+        ? await client.from("dress_favorites").insert({ user_id: userId, catalog_slug: String(id) })
+        : await query;
+      if (result.error) throw result.error;
+      $("#picks-notice").textContent = saved ? "Favorite saved." : "Favorite removed.";
+    } catch (error) {
       if (saved) state.favorites.delete(id);
       else state.favorites.add(id);
       renderCatalog();
-      $("#picks-notice").textContent = result.error.message;
+      $("#picks-notice").textContent = error instanceof Error ? error.message : "Favorite could not be saved.";
     }
   }
 
   async function loadDressChoices(client, user) {
     const { data: submissions, error: submissionError } = await client
       .from("dress_submissions")
-      .select("id,title,description,collection,status")
+      .select("id,title,description,collection,status,personal_image_path,inspiration_image_path")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false });
     if (!submissionError) {
@@ -737,14 +752,35 @@
     renderIdeas();
   });
 
-  window.ACT_LOAD_DRESS_CATALOG = entries => {
-    if (!Array.isArray(entries) || !entries.length) return;
+  window.ACT_LOAD_DRESS_CATALOG = (entries, { page = 0, total = 0 } = {}) => {
+    if (!Array.isArray(entries)) return;
     COSTUMES = entries.map(item => ({
       id: String(item.id), name: String(item.name || "Outfit"),
       collection: String(item.collection || item.category || "Catalog"),
       art: "✨", bg: "linear-gradient(135deg,#7257a8,#30234b)",
       desc: String(item.description || ""), imageUrl: item.image_url || null
     }));
+    COSTUMES.forEach(item => catalogCache.set(String(item.id), item));
+    state.catalogPage = page;
+    state.catalogTotal = total;
+    const status = document.getElementById("catalog-status");
+    status.textContent = total
+      ? `${total} approved catalog entries. Page ${page + 1} of ${Math.ceil(total / CATALOG_PAGE_SIZE)}.`
+      : state.query || state.filter !== "All" ? "No approved entries match those filters." : "No approved catalog entries are published yet.";
+    const pager = document.getElementById("catalog-pager");
+    pager.hidden = total <= CATALOG_PAGE_SIZE;
+    document.getElementById("catalog-previous").disabled = page === 0;
+    document.getElementById("catalog-next").disabled = (page + 1) * CATALOG_PAGE_SIZE >= total;
+    document.getElementById("catalog-page-label").textContent = total ? `Page ${page + 1} of ${Math.ceil(total / CATALOG_PAGE_SIZE)}` : "";
+    renderChips();
+    renderCatalog();
+  };
+  window.ACT_CLEAR_DRESS_CATALOG = message => {
+    COSTUMES = [];
+    state.catalogPage = 0;
+    state.catalogTotal = 0;
+    document.getElementById("catalog-status").textContent = message;
+    document.getElementById("catalog-pager").hidden = true;
     renderChips();
     renderCatalog();
   };
@@ -781,10 +817,15 @@
       return;
     }
     state.picks.forEach((id, idx) => {
-      const c = COSTUMES.find((x) => String(x.id) === String(id));
-      if (!c) return;
+      const value = String(id);
+      const submission = value.startsWith("submission:")
+        ? state.ideas.find(idea => idea.id === value.slice("submission:".length))
+        : null;
+      const c = catalogCache.get(value) || COSTUMES.find((x) => String(x.id) === value);
+      const name = submission?.title || c?.name;
+      if (!name) return;
       const remove = el("button", { type: "button", className: "chip", textContent: "Remove", onclick: () => togglePick(id) });
-      ol.append(el("li", {}, `${["First", "Second", "Third"][idx]}: ${c.name} `, remove));
+      ol.append(el("li", {}, `${["First", "Second", "Third"][idx]}: ${name} `, remove));
     });
   }
 
@@ -797,8 +838,21 @@
         el("div", { style: "color:var(--muted);font-size:.9rem", textContent: idea.collection || "Original" }),
         el("p", { textContent: idea.description || "" })
       );
+      const images = el("div", { className: "idea-images" });
+      if (idea.personal_image_path) loadPrivateSubmissionImage(idea.personal_image_path, "Personal outfit", images);
+      if (idea.inspiration_image_path) loadPrivateSubmissionImage(idea.inspiration_image_path, "Inspiration", images);
+      detail.append(images);
       const status = el("span", { className: "status", textContent: String(idea.status || "pending").replaceAll("_", " ") });
       const item = el("div", { className: "idea" }, detail, status);
+      if (idea.status !== "rejected") {
+        const choiceId = `submission:${idea.id}`;
+        item.append(el("button", {
+          type: "button",
+          className: "btn small ghost",
+          textContent: state.picks.includes(choiceId) ? "Remove ranked choice" : "Add to ranked choices",
+          onclick: () => togglePick(choiceId)
+        }));
+      }
       if (idea.status !== "rejected") {
         const choiceId = `submission:${idea.id}`;
         item.append(el("button", {
@@ -842,7 +896,26 @@
     });
   }
 
-  $("#search").addEventListener("input", (e) => { state.query = e.target.value; renderCatalog(); });
+  async function loadPrivateSubmissionImage(path, label, parent) {
+    if (!window.ACT_SUPABASE) return;
+    const { data, error } = await window.ACT_SUPABASE.storage.from("dress-submissions").createSignedUrl(path, 3600);
+    if (error || !data?.signedUrl) return;
+    const image = document.createElement("img");
+    image.src = data.signedUrl;
+    image.alt = label;
+    image.loading = "lazy";
+    parent.append(image);
+  }
+
+  let catalogSearchTimer;
+  $("#search").addEventListener("input", (e) => {
+    state.query = e.target.value;
+    renderCatalog();
+    clearTimeout(catalogSearchTimer);
+    catalogSearchTimer = setTimeout(() => window.ACT_FILTER_DRESS_CATALOG?.(state.query, state.filter), 250);
+  });
+  document.getElementById("catalog-previous").addEventListener("click", () => window.ACT_PAGE_DRESS_CATALOG?.(state.catalogPage - 1));
+  document.getElementById("catalog-next").addEventListener("click", () => window.ACT_PAGE_DRESS_CATALOG?.(state.catalogPage + 1));
 
   const previewUrls = new Map();
   [["personalImage", "personal-preview"], ["inspirationImage", "inspiration-preview"]].forEach(([fieldName, previewId]) => {
@@ -1021,6 +1094,7 @@
     { name:"ACT Christmas Party", icon:"🎄", category:"Event", description:"Costume party and Secret Santa.", url:"#dress", integration:"native", enabled:true, order:40 }
   ];
   const launcher = document.getElementById("application-launcher");
+  const launcherStatus = document.getElementById("launcher-status");
   apps.sort((a,b) => a.order-b.order).filter(app => app.enabled).forEach(app => {
     const card = createApplicationCard(app);
     if (card) launcher.append(card);
@@ -1047,7 +1121,8 @@
     const description = document.createElement("p");
     description.textContent = String(app.description || "").slice(0, 500);
     const integration = document.createElement("small");
-    integration.textContent = String(app.integration || app.integration_type || "external").slice(0, 80);
+    const type = String(app.integration || app.integration_type || "external").slice(0, 80);
+    integration.textContent = type === "external" ? "External link · separate application" : type === "native" ? "ACT Santa application" : type;
     card.append(icon, category, title, description, integration);
     return card;
   }
@@ -1134,30 +1209,158 @@
   }
   loadAnnouncements();
 
+  async function loadPublishedEventInfo() {
+    const info = document.getElementById("santa-event-info");
+    if (!supabase) {
+      info.textContent = "Event information is unavailable until ACT ID service configuration is added.";
+      return;
+    }
+    const { data: event, error } = await supabase.from("events")
+      .select("name,description,starts_at,ends_at")
+      .eq("status", "published")
+      .order("starts_at", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    if (error) {
+      info.textContent = "Event information could not be loaded right now.";
+      return;
+    }
+    if (!event) {
+      document.getElementById("event-name").textContent = "ACT Santa";
+      document.getElementById("event-date").textContent = "Not announced";
+      document.getElementById("event-time").textContent = "Not announced";
+      info.textContent = "No Secret Santa event is currently published.";
+      return;
+    }
+    document.getElementById("event-name").textContent = event.name;
+    document.querySelector("#top .sub").textContent = event.description || "Event details will be shared by an organizer.";
+    document.getElementById("event-date").textContent = event.starts_at
+      ? new Date(event.starts_at).toLocaleDateString(undefined, { dateStyle: "long" })
+      : "Not announced";
+    document.getElementById("event-time").textContent = event.starts_at
+      ? `${new Date(event.starts_at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}${event.ends_at ? ` – ${new Date(event.ends_at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}` : ""}`
+      : "Not announced";
+    info.textContent = event.description || `${event.name} is open for participation.`;
+  }
+  loadPublishedEventInfo();
+
+  async function loadUserActivity(client, user) {
+    const activityStatus = document.getElementById("activity-status");
+    const notificationList = document.getElementById("notification-list");
+    const historyList = document.getElementById("registration-history");
+    activityStatus.textContent = "Loading your notifications and event history…";
+    notificationList.replaceChildren();
+    historyList.replaceChildren();
+    const [notificationsResult, registrationsResult] = await Promise.all([
+      client.from("notifications").select("title,body,read_at,created_at").order("created_at", { ascending: false }).limit(20),
+      client.from("event_registrations").select("event_id,status,created_at").order("created_at", { ascending: false }).limit(50)
+    ]);
+    if (notificationsResult.error) {
+      const message = document.createElement("p");
+      message.textContent = "Notifications are unavailable right now.";
+      notificationList.append(message);
+    } else if (!notificationsResult.data?.length) {
+      const message = document.createElement("p");
+      message.textContent = "No notifications yet.";
+      notificationList.append(message);
+    } else {
+      for (const item of notificationsResult.data) {
+        const entry = document.createElement("article");
+        const title = document.createElement("strong");
+        title.textContent = item.title;
+        const body = document.createElement("p");
+        body.textContent = item.body || "";
+        const timestamp = document.createElement("small");
+        timestamp.textContent = `${item.read_at ? "Read" : "New"} · ${item.created_at ? new Date(item.created_at).toLocaleString() : ""}`;
+        entry.append(title, body, timestamp);
+        notificationList.append(entry);
+      }
+    }
+    if (registrationsResult.error) {
+      const message = document.createElement("p");
+      message.textContent = "Event history is unavailable right now.";
+      historyList.append(message);
+    } else if (!registrationsResult.data?.length) {
+      const message = document.createElement("p");
+      message.textContent = "No event registrations yet.";
+      historyList.append(message);
+    } else {
+      const eventIds = [...new Set(registrationsResult.data.map(item => item.event_id))];
+      const { data: events, error } = await client.from("events").select("id,name,starts_at").in("id", eventIds);
+      const names = new Map((error ? [] : events || []).map(event => [event.id, event.name]));
+      for (const item of registrationsResult.data) {
+        const entry = document.createElement("article");
+        const title = document.createElement("strong");
+        title.textContent = names.get(item.event_id) || `Event ${item.event_id.slice(0, 8)}`;
+        const status = document.createElement("p");
+        status.textContent = `Registration: ${item.status}`;
+        const timestamp = document.createElement("small");
+        timestamp.textContent = item.created_at ? new Date(item.created_at).toLocaleDateString() : "";
+        entry.append(title, status, timestamp);
+        historyList.append(entry);
+      }
+    }
+    activityStatus.textContent = "Your activity is private to your ACT ID account.";
+  }
+
   async function loadApplicationRegistry() {
-    if (!supabase) return;
+    if (!supabase) {
+      launcherStatus.textContent = "Registry service is not configured. The verified Portal and College links shown below are external links, not ACT ID integrations.";
+      return;
+    }
     const { data, error } = await supabase
       .from("applications")
       .select("name,icon,description,url,category,integration_type,enabled,display_order")
       .eq("enabled", true)
       .order("display_order");
-    if (error || !Array.isArray(data)) return;
+    if (error || !Array.isArray(data)) {
+      launcherStatus.textContent = "The application registry could not be loaded. Verified external links remain available below.";
+      return;
+    }
     launcher.replaceChildren();
+    if (!data.length) {
+      launcherStatus.textContent = "No applications are enabled in the registry.";
+      return;
+    }
     data.forEach(app => {
       const card = createApplicationCard(app);
       if (card && app.enabled) launcher.append(card);
     });
+    launcherStatus.textContent = launcher.children.length
+      ? `${launcher.children.length} enabled application${launcher.children.length === 1 ? "" : "s"} loaded from the ACT OS registry. External links do not imply shared sign-in.`
+      : "The registry contains no application URLs accepted by this launcher.";
   }
   loadApplicationRegistry();
 
-  async function loadDressCatalog() {
-    if (!supabase || typeof window.ACT_LOAD_DRESS_CATALOG !== "function") return;
-    const { data, error } = await supabase.from("dress_catalog")
-      .select("id,name,description,collection,category,image_url,display_order")
-      .eq("enabled", true)
-      .order("display_order");
-    if (!error && data?.length) window.ACT_LOAD_DRESS_CATALOG(data);
+  let catalogQuery = "";
+  let catalogCollection = "All";
+  async function loadDressCatalog(page = 0, query = catalogQuery, collection = catalogCollection) {
+    if (!supabase || typeof window.ACT_LOAD_DRESS_CATALOG !== "function") {
+      document.getElementById("catalog-status").textContent = "Showing starter outfit examples. Sign in and connect the catalog service for saved choices and published catalog entries.";
+      return;
+    }
+    catalogQuery = query;
+    catalogCollection = collection;
+    document.getElementById("catalog-status").textContent = "Loading the published outfit catalog…";
+    try {
+      let request = supabase.from("dress_catalog")
+        .select("id,name,description,collection,category,image_url,display_order", { count: "exact" })
+        .eq("enabled", true)
+        .order("display_order");
+      if (query.trim()) request = request.ilike("name", `%${query.trim()}%`);
+      if (collection !== "All") request = request.eq("collection", collection);
+      const { data, error, count } = await request.range(page * 24, page * 24 + 23);
+      if (error) {
+        window.ACT_CLEAR_DRESS_CATALOG("The published catalog could not be loaded. No unsourced catalog items are shown.");
+        return;
+      }
+      window.ACT_LOAD_DRESS_CATALOG(data || [], { page, total: count || 0 });
+    } catch {
+      window.ACT_CLEAR_DRESS_CATALOG("The published catalog could not be loaded. No unsourced catalog items are shown.");
+    }
   }
+  window.ACT_FILTER_DRESS_CATALOG = (query, collection) => loadDressCatalog(0, query, collection);
+  window.ACT_PAGE_DRESS_CATALOG = page => loadDressCatalog(Math.max(0, page));
   loadDressCatalog();
 
   const accountName = document.getElementById("account-name");
@@ -1196,6 +1399,8 @@
       document.getElementById("santa-recipient").textContent =
         "Assignments are private and appear only after organizers finalize matching.";
       document.getElementById("santa-wishlist").value = "";
+      document.getElementById("santa-gift-preferences").value = "";
+      document.getElementById("santa-gift-notes").value = "";
       document.getElementById("leave-santa").hidden = true;
       window.dispatchEvent(new CustomEvent("act-account-cleared"));
       return;
@@ -1233,6 +1438,7 @@
     document.getElementById("auth-notice").textContent = "";
   }
   authTabs.forEach(button => button.addEventListener("click", () => setAuthMode(button.dataset.authMode)));
+  setAuthMode("signin");
 
   document.getElementById("auth-form").addEventListener("submit", async event => {
     event.preventDefault();
@@ -1301,13 +1507,30 @@
       document.getElementById("santa-recipient").textContent =
         "Assignments are private and appear only after organizers finalize matching.";
       document.getElementById("santa-wishlist").value = "";
+      document.getElementById("santa-gift-preferences").value = "";
+      document.getElementById("santa-gift-notes").value = "";
       document.getElementById("leave-santa").hidden = true;
+      document.getElementById("activity-status").textContent = "Sign in to view notifications and event history.";
+      document.getElementById("notification-list").replaceChildren();
+      document.getElementById("registration-history").replaceChildren();
+      document.getElementById("admin").hidden = true;
+      document.getElementById("admin-dialog-content").replaceChildren();
+      if (document.getElementById("admin-dialog").open) document.getElementById("admin-dialog").close();
       window.dispatchEvent(new CustomEvent("act-account-cleared"));
       return;
     }
     const user = session.user;
-    accountName.textContent = user.user_metadata.full_name || user.email;
+    accountName.textContent = user.user_metadata?.full_name || user.email || "ACT ID";
     accountButton.textContent = "Sign out";
+    const { data: adminRole, error: roleError } = await supabase.from("user_roles")
+      .select("role")
+      .eq("user_id", user.id)
+      .maybeSingle();
+    document.getElementById("admin").hidden = Boolean(roleError || !["organizer", "admin"].includes(adminRole?.role));
+    if (document.getElementById("admin").hidden) {
+      document.getElementById("admin-dialog-content").replaceChildren();
+      if (document.getElementById("admin-dialog").open) document.getElementById("admin-dialog").close();
+    }
     santaStatus.textContent = "Signed in. Event participation can be saved by the secure backend.";
     joinButton.textContent = "Join event";
     const { data: profile } = await supabase
@@ -1329,6 +1552,9 @@
       });
     }
     window.dispatchEvent(new CustomEvent("act-account-ready", { detail: { client: supabase, user } }));
+    loadUserActivity(supabase, user).catch(() => {
+      document.getElementById("activity-status").textContent = "Your activity could not be loaded right now.";
+    });
     const { data: event } = await supabase
       .from("events")
       .select("id")
@@ -1338,7 +1564,7 @@
     if (!event) return;
     const { data: participation } = await supabase
       .from("santa_participants")
-      .select("active,wishlist")
+      .select("active,wishlist,gift_preferences,notes")
       .eq("event_id", event.id)
       .eq("user_id", user.id)
       .maybeSingle();
@@ -1347,6 +1573,15 @@
       joinButton.textContent = "Joined";
       document.getElementById("leave-santa").hidden = false;
       document.getElementById("santa-wishlist").value = participation.wishlist || "";
+      const preferences = participation.gift_preferences && typeof participation.gift_preferences === "object"
+        ? Object.values(participation.gift_preferences).filter(value => typeof value === "string")
+        : [];
+      document.getElementById("santa-gift-preferences").value = preferences.join("\n");
+      document.getElementById("santa-gift-notes").value = participation.notes || "";
+    } else {
+      document.getElementById("santa-wishlist").value = "";
+      document.getElementById("santa-gift-preferences").value = "";
+      document.getElementById("santa-gift-notes").value = "";
     }
     const { data: recipient, error: recipientError } = await supabase.rpc("get_my_santa_recipient", {
       p_event_id: event.id
@@ -1478,17 +1713,23 @@
         santaStatus.textContent = "Sign in before saving your wishlist.";
         return;
       }
-      const { data: event, error: eventError } = await supabase.from("events").select("id").eq("status", "published").limit(1).maybeSingle();
+      const { data: event, error: eventError } = await supabase.from("events").select("id").eq("status", "published").order("starts_at", { ascending: true }).limit(1).maybeSingle();
       if (eventError || !event) {
         santaStatus.textContent = eventError?.message || "No published event is available yet.";
         return;
       }
       const wishlist = document.getElementById("santa-wishlist").value.trim();
-      const { error } = await supabase.rpc("update_santa_wishlist", {
+      const giftPreferences = document.getElementById("santa-gift-preferences").value
+        .split("\n").map(value => value.trim()).filter(Boolean);
+      const preferenceObject = Object.fromEntries(giftPreferences.map((value, index) => [`preference_${index + 1}`, value]));
+      const notes = document.getElementById("santa-gift-notes").value.trim();
+      const { error } = await supabase.rpc("update_my_santa_gift_details", {
         p_event_id: event.id,
-        p_wishlist: wishlist
+        p_wishlist: wishlist,
+        p_gift_preferences: preferenceObject,
+        p_notes: notes
       });
-      santaStatus.textContent = error ? error.message : "Wishlist saved.";
+      santaStatus.textContent = error ? error.message : "Wishlist, gift preferences and note saved.";
     } catch {
       santaStatus.textContent = "Could not save your wishlist. Please try again.";
     } finally {
@@ -1611,7 +1852,10 @@
           });
           form.querySelector('[role="status"]').textContent = saveError ? saveError.message : "Draft saved. Publish it below when ready.";
           save.disabled = false;
-          if (!saveError) button.click();
+          if (!saveError) {
+            await loadPublishedEventInfo();
+            button.click();
+          }
         });
         const table = document.createElement("table");
         table.className = "data-table";
@@ -1638,14 +1882,17 @@
           publish.type = "button";
           publish.textContent = item.status === "published" ? "Unpublish" : "Publish";
           publish.addEventListener("click", async () => {
-            if (!await confirmAction("Confirm event visibility", `${item.status === "published" ? "Unpublish" : "Publish"} ${item.name}?`, item.status === "published" ? "Unpublish" : "Publish")) return;
+            if (!(await confirmAction("Confirm event visibility", `${item.status === "published" ? "Unpublish" : "Publish"} ${item.name}?`, item.status === "published" ? "Unpublish" : "Publish"))) return;
             publish.disabled = true;
             const { error: updateError } = await supabase.from("events")
               .update({ status: item.status === "published" ? "draft" : "published" }).eq("id", item.id);
             if (updateError) {
               publish.disabled = false;
               document.getElementById("admin-dialog-status").textContent = updateError.message;
-            } else button.click();
+            } else {
+              await loadPublishedEventInfo();
+              button.click();
+            }
           });
           const useId = document.createElement("button");
           useId.className = "btn small ghost";
@@ -1653,7 +1900,7 @@
           useId.textContent = "Use for Secret Santa";
           useId.addEventListener("click", () => {
             document.getElementById("admin-santa-event-id").value = item.id;
-            notice.textContent = `Secret Santa event set to ${item.name}.`;
+            document.getElementById("admin-dialog-status").textContent = `Secret Santa event set to ${item.name}. Close this dialog to use the matching controls.`;
           });
           actions.append(publish, useId);
           row.append(titleCell, status, id, actions);
@@ -1695,7 +1942,10 @@
           });
           form.querySelector('[role="status"]').textContent = saveError ? saveError.message : "Draft saved.";
           save.disabled = false;
-          if (!saveError) button.click();
+          if (!saveError) {
+            await loadAnnouncements();
+            button.click();
+          }
         });
         content.append(form);
         const list = document.createElement("div");
@@ -1719,20 +1969,26 @@
             if (updateError) {
               publish.disabled = false;
               document.getElementById("admin-dialog-status").textContent = updateError.message;
-            } else button.click();
+            } else {
+              await loadAnnouncements();
+              button.click();
+            }
           });
           const remove = document.createElement("button");
           remove.className = "btn small ghost";
           remove.type = "button";
           remove.textContent = "Delete";
           remove.addEventListener("click", async () => {
-            if (!await confirmAction("Delete announcement", `Delete “${item.title}”?`, "Delete")) return;
+            if (!(await confirmAction("Delete announcement", `Delete “${item.title}”?`, "Delete"))) return;
             remove.disabled = true;
             const { error: deleteError } = await supabase.from("announcements").delete().eq("id", item.id);
             if (deleteError) {
               remove.disabled = false;
               document.getElementById("admin-dialog-status").textContent = deleteError.message;
-            } else button.click();
+            } else {
+              await loadAnnouncements();
+              button.click();
+            }
           });
           card.append(heading, text, status, publish, remove);
           list.append(card);
@@ -2003,7 +2259,7 @@
           toggle.disabled = locked;
           toggle.addEventListener("click", async () => {
             const nextEnabled = !app.enabled;
-            if (!await confirmAction("Confirm application visibility", `${nextEnabled ? "Enable" : "Disable"} ${app.name} in the public launcher?`, nextEnabled ? "Enable" : "Disable")) return;
+            if (!(await confirmAction("Confirm application visibility", `${nextEnabled ? "Enable" : "Disable"} ${app.name} in the public launcher?`, nextEnabled ? "Enable" : "Disable"))) return;
             toggle.disabled = true;
             const { error: updateError } = await supabase.from("applications")
               .update({ enabled: nextEnabled }).eq("id", app.id);

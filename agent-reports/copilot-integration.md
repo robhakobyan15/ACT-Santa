@@ -106,3 +106,21 @@
 - `git diff --check`: PASS.
 - Frontend test and dress image migration contract assertions are integrated.
 - Live database, OAuth, provider, Netlify preview and production deployment checks remain BLOCKED or NOT RUN.
+
+## Frontend test integration request
+
+- Added `tests/frontend/ui-contract.test.js` to the shared `npm test` script alongside `tests/frontend/registration.test.js`.
+- No dependency or lockfile changes.
+- Did not run the full suite or build because the integration owner is still editing `index.html`.
+- No frontend source files changed by this agent; `.vscode/` preserved.
+
+## Final validation after ACT Santa 5.0 handoffs
+
+- Read current Gemini, GPT-OSS, and Copilot reports and inspected the shared diff.
+- `npm test` — PASS, including backend audit, frontend registration, and frontend UI contract tests.
+- `npm run build` — PASS.
+- `npm run validate:openapi` — PASS.
+- `find netlify/functions supabase/functions frontend tests/frontend -name '*.js' -print0 | xargs -0 -n1 node --check` — PASS.
+- `git diff --check` — PASS.
+- `supabase/tests/santa_gift_details.test.sql` and other pgTAP tests remain NOT RUN because no isolated PostgreSQL/Supabase runtime is available. No migration was applied or function deployed.
+- At validation time, local HEAD and `origin/feat/act-santa-phase1-hardening` both equaled `460d0e0aef961e95dd81903e5bf05b6bd1781a3c`; `origin/main` was `bbcb4d935c61d1834b23f224fdbf5731818dbb1e`. GitHub PR search found no matching PR. `gh` is unavailable. `.vscode/` remains untracked and excluded.
