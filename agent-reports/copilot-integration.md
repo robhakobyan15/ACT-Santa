@@ -64,10 +64,43 @@
 ## Final integration validation
 
 - Full `npm test`: PASS, including the new backend audit timeout test.
+- Frontend registration test: PASS.
 - `npm run build`: PASS.
 - `npm run validate:openapi`: PASS.
 - `git diff --check`: PASS.
+- Integrated `tests/frontend/registration.test.js` into the shared `npm test` command.
+- Added frontend module and test syntax checks to GitHub Actions.
+- Preserved concurrent frontend-owned edits in `index.html`, `frontend/registration.js`, and `tests/frontend/registration.test.js`.
+- No frontend or backend source file was modified by Copilot.
 - Reconciled stale branch publication and integration commit references in `STATE.md`, `INTEGRATIONS.md`, and `AGENT_COORDINATION.md`.
 - Existing integration commit: `663a80f6840c1d35a8cceccf5ed7b995aec8f679`.
 - Published final HEAD: `b2ddfa70583b3414be46005b184b54f1a508b4e2`.
 - GitHub Actions run `50777641158`: PASS.
+
+## Cross-agent contract requests
+
+- Gemini: document or implement server-authorized operations for ACT ID user review, event management, announcement create/publish, audit-history reads, and AI usage reads if these frontend cards are to become functional.
+- Gemini: verify the frontend’s existing `set_secret_santa_exclusion` and `generate-secret-santa` payload shape against the deployed Edge Function and migration 006 contract.
+- Gemini: verify announcement public reads use the `published=true` filter and organizer-only writes remain RLS/RPC protected.
+- GPT-OSS: keep direct catalog/registration writes limited to existing RPC/RLS contracts; do not add browser-only role claims or assignment-table reads.
+- No OpenAPI endpoint was invented or changed for the additional frontend cards. Existing Supabase RPC and table behavior remains outside the Netlify OpenAPI contract unless backend endpoints are added and documented.
+
+## ACT Santa 5.0 integration review
+
+- Rechecked branch `feat/act-santa-phase1-hardening` at `85c3a4a7d715f842cbb76a5d6aef44b7841820a2`; preserved active frontend changes and `.vscode/`.
+- CI changes are aligned with the frontend source: `npm test` includes `tests/frontend/registration.test.js`; CI runs syntax checks for its module and test. No further workflow change is justified by the current implementation.
+- OpenAPI remains aligned with the integration-hub Netlify endpoints and the confirmed audit Edge endpoint. Registration is a direct authenticated Supabase RPC, `register_for_event`, with parameters matching migration 004 (`p_event_id`, `p_full_name`, `p_designation`, `p_department`, `p_study_group`, `p_costume`, `p_comment`). It is outside this OpenAPI document's Netlify/Edge contract scope; do not invent a separate HTTP route.
+- Cross-agent request: Gemini should confirm the frontend RPC payload and migration 004 signature remain synchronized, and confirm the event select is RLS-restricted to `published` rows. Existing migration defines the RPC and requires a published event; no backend change is proposed here.
+- Existing requests remain: verify announcement reads/writes and the Secret Santa exclusion/generation payloads against backend authorization and SQL contracts; implement/document server-authorized APIs before frontend admin cards rely on them.
+- No full suite, build, commit, or push performed during active implementation.
+
+## Final ACT Santa 5.0 integration pass
+
+- Live branch and HEAD: `feat/act-santa-phase1-hardening` at `85c3a4a7d715f842cbb76a5d6aef44b7841820a2`.
+- Remote feature branch matched the live reported branch head.
+- Full `npm test`: PASS.
+- `npm run build`: PASS.
+- `npm run validate:openapi`: PASS.
+- `git diff --check`: PASS.
+- Frontend test and dress image migration contract assertions are integrated.
+- Live database, OAuth, provider, Netlify preview and production deployment checks remain BLOCKED or NOT RUN.

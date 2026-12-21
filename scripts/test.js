@@ -34,7 +34,12 @@ for (const [, script] of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>
 const rankingClient = html.slice(html.indexOf("async function persistPicks"), html.indexOf("function toggleFav"));
 assert.ok(rankingClient.includes("window.ACT_SUPABASE.rpc(\"save_dress_priorities\""));
 assert.ok(!/\bsupabase\b/.test(rankingClient), "Ranking persistence must use its initialized Supabase client");
-assert.ok(html.includes('image_path: imagePath'), "Image submissions must also save when imagePath is null");
+assert.ok(
+  (html.includes('image_path: imagePath') || html.includes("personal_image_path: paths.personal_image_path"))
+  && html.includes("personal_image_path: paths.personal_image_path")
+  && html.includes("inspiration_image_path: paths.inspiration_image_path"),
+  "Dress submissions must persist legacy and separated personal/inspiration image paths"
+);
 assert.ok(html.includes('client.from("dress_favorites").insert'), "Catalog favorites must persist");
 assert.ok(html.includes('supabase.rpc("get_my_santa_recipient"'));
 assert.ok(!html.includes('.from("santa_assignments")'), "Browser must not read assignment rows");
@@ -76,6 +81,11 @@ assert.ok(defects.includes("then 'pending'"));
 assert.ok(!/on conflict[\s\S]*?status\s*=\s*excluded\.status/i.test(defects));
 assert.ok(defects.includes("if auth.uid() is null or not public.is_admin()"));
 assert.ok(defects.includes("'full_name', coalesce(profile.full_name"));
+
+const dressImageMigration = await readFile("supabase/migrations/20261221_008_dress_submission_image_paths.sql", "utf8");
+assert.ok(dressImageMigration.includes("personal_image_path"));
+assert.ok(dressImageMigration.includes("inspiration_image_path"));
+assert.ok(dressImageMigration.includes("grant update (title, description, collection, image_path, personal_image_path, inspiration_image_path)"));
 
 const adminMigration = await readFile("supabase/migrations/20261217_005_admin_management.sql", "utf8");
 assert.ok(adminMigration.includes("profiles organizer read"));

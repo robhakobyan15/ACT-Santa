@@ -15,6 +15,13 @@ Updated 2026-12-18. “Connected” means an actual authorized provider call suc
 | ACT Santa hosting | Runtime health adapter implemented; deployment unverified | Uses Netlify's read-only same-site `URL` runtime setting to call the local `/health` function ([runtime environment docs](https://docs.netlify.com/build/functions/environment-variables/)). | Mocked health response passed; no deployment health call or site identity check. The check only verifies the function runtime, not database/provider dependencies. | Configure/verify the real Netlify site and run the admin check on a preview. |
 | ACT Esports | Disabled; identity and API unavailable | No owner-confirmed URL or authorized API. | No request made; adapter rejects testing while disabled. | Owner confirmation and official API documentation required. |
 
+## ACT Santa 5.0 implementation status
+
+- Frontend: responsive navigation, announcements, live status, registration loading/error handling, dress personal/inspiration image fields, pending submission editing and expanded admin surfaces are present in the working tree.
+- Backend: migration 008 adds separate `personal_image_path` and `inspiration_image_path` columns and column-level authenticated update grants.
+- Remaining runtime verification: migration 008 is unapplied; pgTAP is not run without an isolated PostgreSQL/Supabase runtime.
+- Secret Santa, wishlist, event, announcement, catalog and admin operations remain subject to their existing Supabase RPC/RLS contracts and require live database verification.
+
 ## Database artifact status
 
 - Committed migrations `001` through `004` exist locally. Production history is unknown; they have not been applied or verified during this session.

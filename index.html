@@ -47,12 +47,14 @@
     background: color-mix(in srgb, var(--bg) 85%, transparent); border-bottom: 1px solid var(--border);
     padding-top: env(safe-area-inset-top, 0px);
   }
-  .nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; gap: 16px; }
+  .nav .wrap { position: relative; display: flex; align-items: center; justify-content: space-between; height: 64px; gap: 16px; }
   .brand { font-weight: 800; letter-spacing: .02em; text-decoration: none; }
   .brand span { color: var(--accent); }
   .nav ul { display: flex; gap: 18px; list-style: none; margin: 0; padding: 0; flex-wrap: wrap; }
   .nav a { text-decoration: none; color: var(--muted); font-size: .92rem; }
   .nav a:hover { color: var(--text); }
+  .nav-toggle { display: none; }
+  :focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 
   /* Buttons */
   .btn {
@@ -114,6 +116,7 @@
   .look .art {
     height: 170px; display: grid; place-items: center; font-size: 4.2rem;
   }
+  .look .art img { width: 100%; height: 100%; object-fit: cover; }
   .look .body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
   .look h4 { margin: 0; font-size: 1.05rem; }
   .look p { font-size: .9rem; margin: 0; }
@@ -169,7 +172,7 @@
   dialog::backdrop { background: rgba(5,8,13,.72); backdrop-filter: blur(8px); }
   .dialog-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
   .dialog-close { border:0; background:transparent; color:var(--muted); font-size:1.6rem; cursor:pointer; }
-  .admin-dialog { width: min(900px, calc(100% - 28px)); max-height: 82vh; }
+  .admin-dialog { width: min(900px, calc(100% - 28px)); max-height: 82vh; overflow-y: auto; }
   .data-table { width:100%; border-collapse:collapse; margin-top:16px; font-size:.9rem; }
   .data-table th,.data-table td { border-bottom:1px solid var(--border); padding:10px; text-align:left; vertical-align:top; }
   .data-table th { color:var(--muted); }
@@ -181,9 +184,18 @@
   footer { padding: 36px 0 60px; border-top: 1px solid var(--border); color: var(--muted); font-size: .9rem; }
 
   @media (max-width: 720px) {
+    .nav-toggle { display: inline-flex; align-items: center; justify-content: center; padding: 7px 12px; }
     .nav ul { display: none; }
+    .nav ul.open { position: absolute; top: calc(100% - 1px); left: 12px; right: 12px; z-index: 2; display: grid; gap: 0; padding: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); }
+    .nav ul.open a { display: block; padding: 10px 12px; }
+    .nav .wrap { gap: 8px; }
+    .account-bar .identity { display: none; }
     section { padding: 56px 0; }
+    .panel { padding: 18px; }
+    .data-table { min-width: 620px; }
+    #admin-dialog-content { overflow-x: auto; }
   }
+  button:disabled { cursor: not-allowed; opacity: .58; transform: none; }
   @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; } * { transition: none !important; }
   }
@@ -194,7 +206,8 @@
 <nav class="nav">
   <div class="wrap">
     <a class="brand" href="#top">Christmas <span>Party</span></a>
-    <ul>
+    <button class="btn small ghost nav-toggle" id="nav-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="nav-links">Menu</button>
+    <ul id="nav-links">
       <li><a href="#about">About</a></li>
       <li><a href="#program">Program</a></li>
       <li><a href="#dress">Dress code</a></li>
@@ -255,6 +268,15 @@
   </div>
 </section>
 
+<section id="announcements">
+  <div class="wrap">
+    <div class="eyebrow">Updates</div>
+    <h2>Announcements</h2>
+    <p id="announcement-status" class="notice" role="status">Loading event announcements…</p>
+    <div class="grid" id="announcement-list" aria-live="polite"></div>
+  </div>
+</section>
+
 <section id="dress">
   <div class="wrap">
     <div class="eyebrow">Dress code</div>
@@ -293,8 +315,10 @@
           </select>
         </label>
         <label class="full">Description<textarea name="desc" maxlength="300" placeholder="What does your costume look like?"></textarea></label>
-        <label class="full">Personal or inspiration image<input class="file-input" name="image" type="file" accept="image/jpeg,image/png,image/webp"></label>
-        <div class="full"><img class="upload-preview" id="upload-preview" alt="Submission preview"></div>
+        <label>Personal outfit image (optional)<input class="file-input" name="personalImage" type="file" accept="image/jpeg,image/png,image/webp"></label>
+        <label>Inspiration image (optional)<input class="file-input" name="inspirationImage" type="file" accept="image/jpeg,image/png,image/webp"></label>
+        <div><img class="upload-preview" id="personal-preview" alt="Personal outfit preview"></div>
+        <div><img class="upload-preview" id="inspiration-preview" alt="Inspiration image preview"></div>
         <div class="full"><button class="btn" type="submit">Submit idea</button></div>
       </form>
       <p class="notice" id="idea-notice" role="status"></p>
@@ -309,9 +333,21 @@
     <h2>Give thoughtfully. Keep the mystery.</h2>
     <p>Sign in to join an event, save a wishlist and receive a private recipient assignment after matching.</p>
     <div class="secret-grid" style="margin-top:24px">
-      <div class="card"><h3>Your participation</h3><p id="santa-status">Sign in to view your status.</p><button class="btn" id="join-santa" type="button">Sign in to join</button><button class="btn small ghost" id="leave-santa" type="button" hidden>Leave event</button></div>
+      <div class="card"><h3>Your participation</h3><p id="santa-status" role="status" aria-live="polite">Sign in to view your status.</p><button class="btn" id="join-santa" type="button">Sign in to join</button><button class="btn small ghost" id="leave-santa" type="button" hidden>Leave event</button></div>
       <div class="card"><h3>Your wishlist</h3><label>Gift preferences<textarea id="santa-wishlist" maxlength="500" placeholder="Examples: books, stationery, size or favorite stores"></textarea></label><button class="btn small ghost" id="save-wishlist" type="button">Save wishlist</button></div>
       <div class="card assignment"><h3>Your recipient</h3><p id="santa-recipient">Assignments are private and appear only after organizers finalize matching.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="account-activity" aria-labelledby="activity-heading">
+  <div class="wrap">
+    <div class="eyebrow">ACT ID</div>
+    <h2 id="activity-heading">Your activity</h2>
+    <p id="activity-status" class="notice" role="status">Sign in to view notifications and event history.</p>
+    <div class="grid">
+      <div class="card"><h3>Notifications</h3><div id="notification-list" aria-live="polite"></div></div>
+      <div class="card"><h3>Event history</h3><div id="registration-history" aria-live="polite"></div></div>
     </div>
   </div>
 </section>
@@ -352,9 +388,9 @@
     </div>
 
     <div class="panel" style="margin-top:24px">
-      <div class="role" role="group" aria-label="Role">
-        <button type="button" class="chip active" data-role="student">Student</button>
-        <button type="button" class="chip" data-role="teacher">Teacher</button>
+    <div class="role" role="group" aria-label="Role">
+      <button type="button" class="chip active" data-role="student" aria-pressed="true">Student</button>
+      <button type="button" class="chip" data-role="teacher" aria-pressed="false">Teacher</button>
       </div>
       <form id="register-form" class="form-grid" style="margin-top:18px">
         <label>Full name<input name="name" required maxlength="80"></label>
@@ -381,10 +417,16 @@
     <p>Administrative tools are restricted by Supabase roles and RLS. No browser-only role claim grants access.</p>
     <div class="admin-grid" style="margin-top:24px">
       <div class="card"><h3>Participants</h3><p>Review registrations and event participation.</p><button class="btn small ghost admin-action" type="button" data-action="participants">Open</button></div>
+      <div class="card"><h3>ACT ID users</h3><p>Review account designations and trusted backend roles. This browser cannot grant organizer or admin access.</p><button class="btn small ghost admin-action" type="button" data-action="users">Open</button></div>
+      <div class="card"><h3>Events</h3><p>Create drafts, publish the registration event, and copy its ID for Secret Santa tools.</p><button class="btn small ghost admin-action" type="button" data-action="events">Open</button></div>
       <div class="card"><h3>Secret Santa</h3><p>Generate, restart, finalize, or reset a pending matching. Membership and exclusion changes require an organizer reset first.</p><label>Event ID<input id="admin-santa-event-id" autocomplete="off" placeholder="Published event UUID"></label><div class="table-actions"><button class="btn small admin-action" type="button" data-action="matching" data-match-action="generate">Generate</button><button class="btn small ghost admin-action" type="button" data-action="matching" data-match-action="restart">Restart</button><button class="btn small ghost admin-action" type="button" data-action="matching" data-match-action="reset">Reset pending</button><button class="btn small ghost admin-action" type="button" data-action="matching" data-match-action="finalize">Finalize</button></div><label>Exclude giver UUID<input id="admin-santa-exclusion-giver" autocomplete="off"></label><label>Recipient UUID<input id="admin-santa-exclusion-recipient" autocomplete="off"></label><div class="table-actions"><button class="btn small ghost admin-action" type="button" data-action="santa-exclusion" data-excluded="true">Add exclusion</button><button class="btn small ghost admin-action" type="button" data-action="santa-exclusion" data-excluded="false">Remove exclusion</button></div></div>
       <div class="card"><h3>Dress submissions</h3><p>Approve, reject or request changes.</p><button class="btn small ghost admin-action" type="button" data-action="submissions">Open</button></div>
+      <div class="card"><h3>Dress catalog</h3><p>Add reviewed catalog entries and control what appears in the public catalog.</p><button class="btn small ghost admin-action" type="button" data-action="catalog">Open</button></div>
       <div class="card"><h3>Applications</h3><p>Manage the ACT OS application registry.</p><button class="btn small ghost admin-action" type="button" data-action="applications">Open</button></div>
       <div class="card"><h3>Integrations</h3><p>Review provider configuration and health status.</p><button class="btn small ghost admin-action" type="button" data-action="integrations">Open</button></div>
+      <div class="card"><h3>Announcements</h3><p>Draft and publish event updates.</p><button class="btn small ghost admin-action" type="button" data-action="announcements">Open</button></div>
+      <div class="card"><h3>Audit history</h3><p>Review administrator actions recorded by the backend.</p><button class="btn small ghost admin-action" type="button" data-action="audit">Open</button></div>
+      <div class="card"><h3>ACT AI usage</h3><p>Review provider and usage status without exposing prompts or credentials.</p><button class="btn small ghost admin-action" type="button" data-action="ai-usage">Open</button></div>
     </div>
     <p class="notice" id="admin-notice" role="status"></p>
   </div>
@@ -395,6 +437,7 @@
     <div class="eyebrow">ACT OS</div>
     <h2>ACT app launcher</h2>
     <p>One place to reach the ACT College ecosystem. Each app keeps its own website and ownership.</p>
+    <p id="launcher-status" class="notice" role="status">Loading the application registry…</p>
     <div class="apps" id="application-launcher" style="margin-top:24px"></div>
   </div>
 </section>
@@ -411,7 +454,7 @@
     <label id="designation-field" hidden>Designation
       <select name="designation"><option value="student">Student</option><option value="teacher">Teacher</option></select>
     </label>
-    <label class="full">Email<input name="email" type="email" autocomplete="email" required></label>
+    <label class="full" id="email-field">Email<input name="email" type="email" autocomplete="email" required></label>
     <label class="full" id="password-field">Password<input name="password" type="password" autocomplete="current-password" minlength="8" required></label>
     <div class="full auth-actions">
       <button class="btn" id="auth-submit" type="submit">Continue</button>
@@ -426,7 +469,17 @@
     <div><div class="eyebrow">Administration</div><h3 id="admin-dialog-title">Workspace</h3></div>
     <button class="dialog-close" id="admin-dialog-close" type="button" aria-label="Close">×</button>
   </div>
+  <p class="notice" id="admin-dialog-status" role="status" aria-live="polite"></p>
   <div id="admin-dialog-content"></div>
+</dialog>
+<dialog id="action-dialog" aria-labelledby="action-dialog-title" aria-describedby="action-dialog-message">
+  <div class="dialog-head"><h3 id="action-dialog-title">Confirm action</h3></div>
+  <p id="action-dialog-message"></p>
+  <label id="action-dialog-field" hidden>Details<textarea id="action-dialog-input" maxlength="500"></textarea></label>
+  <div class="table-actions" style="margin-top:16px">
+    <button class="btn small ghost" id="action-dialog-cancel" type="button">Cancel</button>
+    <button class="btn small" id="action-dialog-confirm" type="button">Continue</button>
+  </div>
 </dialog>
 
 <footer>
@@ -439,7 +492,7 @@
 <script>
 (function () {
   // Static premium catalog for browse and ranking; private submissions persist separately.
-  const COSTUMES = [
+  let COSTUMES = [
     { id: 1, name: "Santa Claus", collection: "Christmas", art: "🎅", bg: "linear-gradient(135deg,#b3261e,#5c0f0a)", desc: "The classic. Red suit, white beard, sack optional." },
     { id: 2, name: "Elf", collection: "Christmas", art: "🧝", bg: "linear-gradient(135deg,#2e7d32,#0f3d17)", desc: "Pointed ears, striped socks, workshop energy." },
     { id: 3, name: "Snowman", collection: "Christmas", art: "⛄", bg: "linear-gradient(135deg,#5b8bb5,#1d3a57)", desc: "Cotton-ball beard, carrot nose, top hat." },
@@ -453,7 +506,6 @@
     { id: 11, name: "Pirate Captain", collection: "Movies", art: "🏴‍☠️", bg: "linear-gradient(135deg,#37474f,#101a20)", desc: "Eye patch, hat and a parrot friend." },
     { id: 12, name: "Time Traveler", collection: "Original", art: "⏳", bg: "linear-gradient(135deg,#ad8b28,#4a3a0c)", desc: "Any era, any century. Make up your own story." }
   ];
-  const COLLECTIONS = ["All", "Christmas", "Characters", "Movies", "Legends", "Original"];
   const MAX_PICKS = 3;
 
   const state = { filter: "All", query: "", picks: [], favorites: new Set(), ideas: [], role: "student" };
@@ -469,7 +521,9 @@
   function renderChips() {
     const wrap = $("#chips");
     wrap.innerHTML = "";
-    COLLECTIONS.forEach((c) => {
+    const collections = ["All", ...new Set(COSTUMES.map(costume => costume.collection).filter(Boolean))];
+    if (!collections.includes(state.filter)) state.filter = "All";
+    collections.forEach((c) => {
       const b = el("button", { type: "button", className: "chip" + (state.filter === c ? " active" : ""), textContent: c });
       b.setAttribute("aria-pressed", String(state.filter === c));
       b.addEventListener("click", () => { state.filter = c; renderChips(); renderCatalog(); });
@@ -486,8 +540,8 @@
     const grid = $("#catalog");
     grid.innerHTML = "";
     list.forEach((c) => {
-      const rank = state.picks.indexOf(c.id);
-      const fav = state.favorites.has(c.id);
+      const rank = state.picks.findIndex(id => String(id) === String(c.id));
+      const fav = state.favorites.has(String(c.id));
       const rankBtn = el("button", {
         type: "button", className: "btn small" + (rank >= 0 ? "" : " ghost"),
         textContent: rank >= 0 ? `Choice ${rank + 1}` : "Choose",
@@ -499,7 +553,7 @@
         onclick: () => toggleFav(c.id)
       });
       grid.append(el("article", { className: "look" },
-        el("div", { className: "art", style: `background:${c.bg}`, textContent: c.art, role: "img", "aria-label": c.name }),
+        createCostumeArtwork(c),
         el("div", { className: "body" },
           el("span", { className: "tag", textContent: c.collection }),
           el("h4", { textContent: c.name }),
@@ -512,32 +566,51 @@
     renderPicks();
   }
 
-  function togglePick(id) {
-    const i = state.picks.indexOf(id);
+  async function togglePick(id) {
+    const client = window.ACT_SUPABASE;
+    if (!client) {
+      $("#picks-notice").textContent = "Connect ACT ID to save ranked choices.";
+      return;
+    }
+    if (state.savingPicks) return;
+    state.savingPicks = true;
+    const { data: { user } } = await client.auth.getUser();
+    if (!user) {
+      $("#picks-notice").textContent = "Sign in to save ranked choices.";
+      state.savingPicks = false;
+      return;
+    }
+    const previous = [...state.picks];
+    const i = state.picks.findIndex(item => String(item) === String(id));
     const notice = $("#picks-notice");
     if (i >= 0) {
       state.picks.splice(i, 1);
       notice.textContent = "";
     } else if (state.picks.length >= MAX_PICKS) {
       notice.textContent = `You can rank up to ${MAX_PICKS} choices. Remove one first.`;
+      state.savingPicks = false;
       return;
     } else {
       state.picks.push(id);
       notice.textContent = "";
     }
     renderCatalog();
-    persistPicks();
+    const saved = await persistPicks();
+    if (!saved) state.picks = previous;
+    else notice.textContent = "Ranked choices saved.";
+    state.savingPicks = false;
+    renderCatalog();
   }
 
   async function persistPicks() {
     if (!window.ACT_SUPABASE) {
       $("#picks-notice").textContent = "Sign in to save ranked outfit choices.";
-      return;
+      return false;
     }
     const { data: { user } } = await window.ACT_SUPABASE.auth.getUser();
     if (!user) {
       $("#picks-notice").textContent = "Sign in to save ranked outfit choices.";
-      return;
+      return false;
     }
     const { data: event } = await window.ACT_SUPABASE
       .from("events")
@@ -545,28 +618,42 @@
       .eq("status", "published")
       .limit(1)
       .maybeSingle();
-    if (!event) return;
-    const priorities = state.picks.map((costumeId, index) => ({
-      priority: index + 1,
-      catalog_slug: String(costumeId),
-      submission_id: null
-    }));
+    if (!event) {
+      $("#picks-notice").textContent = "Ranked choices save after an organizer publishes an event.";
+      return false;
+    }
+    const priorities = state.picks.map((choiceId, index) => {
+      const id = String(choiceId);
+      const submissionId = id.startsWith("submission:") ? id.slice("submission:".length) : null;
+      return { priority: index + 1, catalog_slug: submissionId ? null : id, submission_id: submissionId };
+    });
     const { error } = await window.ACT_SUPABASE.rpc("save_dress_priorities", {
       p_event_id: event.id,
       p_priorities: priorities
     });
-    if (error) $("#picks-notice").textContent = error.message;
+    if (error) {
+      $("#picks-notice").textContent = error.message;
+      return false;
+    }
+    return true;
   }
 
-  function toggleFav(id) {
-    if (!window.ACT_SUPABASE) {
+  async function toggleFav(id) {
+    const client = window.ACT_SUPABASE;
+    if (!client) {
       $("#picks-notice").textContent = "Sign in to save favorites.";
       return;
     }
-    const wasSaved = state.favorites.has(id);
-    wasSaved ? state.favorites.delete(id) : state.favorites.add(id);
+    const { data: { user } } = await client.auth.getUser();
+    if (!user) {
+      $("#picks-notice").textContent = "Sign in to save favorites.";
+      return;
+    }
+    const key = String(id);
+    const wasSaved = state.favorites.has(key);
+    wasSaved ? state.favorites.delete(key) : state.favorites.add(key);
     renderCatalog();
-    persistFavorite(id, !wasSaved);
+    await persistFavorite(key, !wasSaved);
   }
 
   async function persistFavorite(id, saved) {
@@ -597,7 +684,7 @@
   async function loadDressChoices(client, user) {
     const { data: submissions, error: submissionError } = await client
       .from("dress_submissions")
-      .select("id,title,collection,status")
+      .select("id,title,description,collection,status")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false });
     if (!submissionError) {
@@ -611,7 +698,7 @@
       .eq("user_id", user.id)
       .not("catalog_slug", "is", null);
     if (!favoriteError) {
-      state.favorites = new Set((favorites || []).map(item => Number(item.catalog_slug)).filter(Number.isFinite));
+      state.favorites = new Set((favorites || []).map(item => item.catalog_slug).filter(value => typeof value === "string" && value));
     }
 
     const { data: event } = await client.from("events")
@@ -624,7 +711,7 @@
       return;
     }
     const { data: priorities, error } = await client.from("dress_priorities")
-      .select("priority,catalog_slug")
+      .select("priority,catalog_slug,submission_id")
       .eq("user_id", user.id)
       .eq("event_id", event.id)
       .order("priority");
@@ -633,9 +720,8 @@
       return;
     }
     state.picks = (priorities || [])
-      .filter(item => item.catalog_slug !== null)
-      .map(item => Number(item.catalog_slug))
-      .filter(Number.isFinite)
+      .map(item => item.submission_id ? `submission:${item.submission_id}` : item.catalog_slug)
+      .filter(value => typeof value === "string" && value)
       .slice(0, MAX_PICKS);
     renderCatalog();
   }
@@ -651,6 +737,42 @@
     renderIdeas();
   });
 
+  window.ACT_LOAD_DRESS_CATALOG = entries => {
+    if (!Array.isArray(entries) || !entries.length) return;
+    COSTUMES = entries.map(item => ({
+      id: String(item.id), name: String(item.name || "Outfit"),
+      collection: String(item.collection || item.category || "Catalog"),
+      art: "✨", bg: "linear-gradient(135deg,#7257a8,#30234b)",
+      desc: String(item.description || ""), imageUrl: item.image_url || null
+    }));
+    renderChips();
+    renderCatalog();
+  };
+
+  function createCostumeArtwork(costume) {
+    const art = el("div", {
+      className: "art",
+      style: `background:${costume.bg || "linear-gradient(135deg,#7257a8,#30234b)"}`,
+      textContent: costume.art || "✨",
+      role: "img",
+      "aria-label": costume.name
+    });
+    if (typeof costume.imageUrl === "string") {
+      try {
+        const url = new URL(costume.imageUrl);
+        if (url.protocol === "https:" && !url.username && !url.password) {
+          const image = document.createElement("img");
+          image.src = url.toString();
+          image.alt = costume.name;
+          image.loading = "lazy";
+          art.textContent = "";
+          art.append(image);
+        }
+      } catch { /* Keep the accessible artwork fallback. */ }
+    }
+    return art;
+  }
+
   function renderPicks() {
     const ol = $("#picks");
     ol.innerHTML = "";
@@ -659,7 +781,8 @@
       return;
     }
     state.picks.forEach((id, idx) => {
-      const c = COSTUMES.find((x) => x.id === id);
+      const c = COSTUMES.find((x) => String(x.id) === String(id));
+      if (!c) return;
       const remove = el("button", { type: "button", className: "chip", textContent: "Remove", onclick: () => togglePick(id) });
       ol.append(el("li", {}, `${["First", "Second", "Third"][idx]}: ${c.name} `, remove));
     });
@@ -669,94 +792,158 @@
     const wrap = $("#ideas");
     wrap.innerHTML = "";
     state.ideas.forEach((idea) => {
-      wrap.append(el("div", { className: "idea" },
-        el("div", {}, el("strong", { textContent: idea.title }), el("div", { style: "color:var(--muted);font-size:.9rem", textContent: idea.collection })),
-        el("span", { className: "status", textContent: String(idea.status || "pending").replaceAll("_", " ") })
-      ));
+      const detail = el("div", {},
+        el("strong", { textContent: idea.title }),
+        el("div", { style: "color:var(--muted);font-size:.9rem", textContent: idea.collection || "Original" }),
+        el("p", { textContent: idea.description || "" })
+      );
+      const status = el("span", { className: "status", textContent: String(idea.status || "pending").replaceAll("_", " ") });
+      const item = el("div", { className: "idea" }, detail, status);
+      if (idea.status !== "rejected") {
+        const choiceId = `submission:${idea.id}`;
+        item.append(el("button", {
+          type: "button",
+          className: "btn small ghost",
+          textContent: state.picks.includes(choiceId) ? "Remove ranked choice" : "Add to ranked choices",
+          onclick: () => togglePick(choiceId)
+        }));
+      }
+      if (idea.status === "pending") {
+        const edit = el("button", { type: "button", className: "btn small ghost", textContent: "Edit pending idea" });
+        edit.addEventListener("click", async () => {
+          const title = await window.ACT_REQUEST_TEXT("Edit outfit idea", "Costume name", idea.title);
+          if (title === null) return;
+          const description = await window.ACT_REQUEST_TEXT("Edit outfit idea", "Description", idea.description || "");
+          if (description === null) return;
+          const collection = await window.ACT_REQUEST_TEXT("Edit outfit idea", "Collection", idea.collection || "Original");
+          if (collection === null) return;
+          if (!title.trim()) {
+            $("#idea-notice").textContent = "Costume name cannot be empty.";
+            return;
+          }
+          edit.disabled = true;
+          const { error } = await window.ACT_SUPABASE.from("dress_submissions")
+            .update({ title: title.trim(), description: description.trim(), collection: collection.trim() })
+            .eq("id", idea.id).eq("status", "pending");
+          if (error) {
+            $("#idea-notice").textContent = error.message;
+            edit.disabled = false;
+            return;
+          }
+          idea.title = title.trim();
+          idea.description = description.trim();
+          idea.collection = collection.trim();
+          renderIdeas();
+          $("#idea-notice").textContent = "Your pending idea was updated.";
+        });
+        item.append(edit);
+      }
+      wrap.append(item);
     });
   }
 
   $("#search").addEventListener("input", (e) => { state.query = e.target.value; renderCatalog(); });
 
-  document.querySelector('#idea-form input[name="image"]').addEventListener("change", (event) => {
-    const file = event.target.files?.[0];
-    const preview = document.getElementById("upload-preview");
-    if (!file) {
-      preview.style.display = "none";
-      return;
-    }
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      alert("Use a JPG, PNG or WebP image.");
-      event.target.value = "";
-      preview.style.display = "none";
-      return;
-    }
-    if (file.size > 10 * 1024 * 1024) {
-      alert("Image must be 10 MB or smaller.");
-      event.target.value = "";
-      preview.style.display = "none";
-      return;
-    }
-    preview.src = URL.createObjectURL(file);
-    preview.style.display = "block";
+  const previewUrls = new Map();
+  [["personalImage", "personal-preview"], ["inspirationImage", "inspiration-preview"]].forEach(([fieldName, previewId]) => {
+    document.querySelector(`#idea-form input[name="${fieldName}"]`).addEventListener("change", event => {
+      const file = event.target.files?.[0];
+      const preview = document.getElementById(previewId);
+      if (previewUrls.has(fieldName)) URL.revokeObjectURL(previewUrls.get(fieldName));
+      previewUrls.delete(fieldName);
+      if (!file) {
+        preview.style.display = "none";
+        return;
+      }
+      if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+        $("#idea-notice").textContent = "Use a JPG, PNG or WebP image.";
+        event.target.value = "";
+        preview.style.display = "none";
+        return;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        $("#idea-notice").textContent = "Each image must be 10 MB or smaller.";
+        event.target.value = "";
+        preview.style.display = "none";
+        return;
+      }
+      const url = URL.createObjectURL(file);
+      previewUrls.set(fieldName, url);
+      preview.src = url;
+      preview.style.display = "block";
+    });
   });
 
   $("#idea-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const f = new FormData(e.target);
+    const formElement = e.currentTarget;
+    const f = new FormData(formElement);
     const title = String(f.get("title") || "").trim();
-    if (!title) return;
-    const image = f.get("image");
+    if (!title) {
+      $("#idea-notice").textContent = "Enter a costume name to submit your idea.";
+      return;
+    }
+    const submitButton = formElement.querySelector('button[type="submit"]');
+    const files = [["personalImage", "personal_image_path"], ["inspirationImage", "inspiration_image_path"]]
+      .map(([field, pathField]) => ({ field, pathField, file: f.get(field) }))
+      .filter(item => item.file instanceof File && item.file.size);
     const notice = $("#idea-notice");
     const client = window.ACT_SUPABASE;
     if (!client) {
       notice.textContent = "Sign in with ACT ID to submit an outfit idea.";
       return;
     }
-    const { data: { user } } = await client.auth.getUser();
-    if (!user) {
-      notice.textContent = "Sign in with ACT ID to submit an outfit idea.";
-      return;
-    }
-
-    let imagePath = null;
-    if (image instanceof File && image.size) {
-      if (!["image/jpeg", "image/png", "image/webp"].includes(image.type) || image.size > 10 * 1024 * 1024) {
-        notice.textContent = "Choose a JPG, PNG or WebP image up to 10 MB.";
+    submitButton.disabled = true;
+    notice.textContent = "Submitting your idea…";
+    const uploadedPaths = [];
+    try {
+      const { data: { user } } = await client.auth.getUser();
+      if (!user) {
+        notice.textContent = "Sign in with ACT ID to submit an outfit idea.";
         return;
       }
-      const safeName = `${Date.now()}-${crypto.randomUUID()}-${image.name.replace(/[^a-zA-Z0-9_.-]/g, "_")}`;
-      imagePath = `${user.id}/${safeName}`;
-      const { error } = await client.storage.from("dress-submissions").upload(imagePath, image, {
-        upsert: false,
-        contentType: image.type
-      });
-      if (error) {
-        notice.textContent = error.message;
+      if (files.some(({ file }) => !["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 10 * 1024 * 1024)) {
+        notice.textContent = "Choose JPG, PNG or WebP images up to 10 MB each.";
         return;
       }
+      const paths = {};
+      for (const item of files) {
+        const safeName = `${Date.now()}-${crypto.randomUUID()}-${item.file.name.replace(/[^a-zA-Z0-9_.-]/g, "_")}`;
+        const path = `${user.id}/${safeName}`;
+        const { error: uploadError } = await client.storage.from("dress-submissions").upload(path, item.file, {
+          upsert: false, contentType: item.file.type
+        });
+        if (uploadError) throw uploadError;
+        uploadedPaths.push(path);
+        paths[item.pathField] = path;
+      }
+      const { data: submission, error } = await client.from("dress_submissions")
+        .insert({
+          user_id: user.id,
+          title,
+          description: String(f.get("desc") || "").trim(),
+          collection: f.get("collection"),
+          image_path: paths.personal_image_path || null,
+          personal_image_path: paths.personal_image_path || null,
+          inspiration_image_path: paths.inspiration_image_path || null
+        })
+        .select("id,title,description,collection,status,personal_image_path,inspiration_image_path")
+        .single();
+      if (error) throw error;
+      state.ideas.unshift(submission);
+      formElement.reset();
+      for (const [field, url] of previewUrls) URL.revokeObjectURL(url);
+      previewUrls.clear();
+      document.getElementById("personal-preview").style.display = "none";
+      document.getElementById("inspiration-preview").style.display = "none";
+      renderIdeas();
+      notice.textContent = "Your outfit idea was submitted for organizer review.";
+    } catch (error) {
+      if (uploadedPaths.length) await client.storage.from("dress-submissions").remove(uploadedPaths);
+      notice.textContent = error instanceof Error ? error.message : "Your idea could not be submitted. Please try again.";
+    } finally {
+      submitButton.disabled = false;
     }
-
-    const { data: submission, error } = await client.from("dress_submissions")
-      .insert({
-        user_id: user.id,
-        title,
-        description: String(f.get("desc") || "").trim(),
-        collection: f.get("collection"),
-        image_path: imagePath
-      })
-      .select("id,title,collection,status")
-      .single();
-    if (error) {
-      if (imagePath) await client.storage.from("dress-submissions").remove([imagePath]);
-      notice.textContent = error.message;
-      return;
-    }
-    state.ideas.unshift(submission);
-    e.target.reset();
-    document.getElementById("upload-preview").style.display = "none";
-    renderIdeas();
-    notice.textContent = "Your outfit idea was submitted for organizer review.";
   });
 
   document.querySelectorAll("[data-role]").forEach((b) => {
@@ -769,19 +956,29 @@
     });
   });
 
-  $("#register-form").addEventListener("submit", (e) => {
+  $("#register-form").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const name = String(new FormData(e.target).get("name") || "").trim();
-    if (!window.ACT_SUPABASE) {
-      $("#register-notice").textContent = "Sign in with ACT ID before registering.";
+    const formElement = e.currentTarget;
+    const form = new FormData(formElement);
+    const submitButton = formElement.querySelector('button[type="submit"]');
+    const notice = $("#register-notice");
+    const name = String(form.get("name") || "").trim();
+    if (!name) {
+      notice.textContent = "Enter your full name to register.";
       return;
     }
-    window.ACT_SUPABASE.auth.getUser().then(async ({ data: { user } }) => {
+    if (!window.ACT_SUPABASE) {
+      notice.textContent = "Sign in with ACT ID before registering.";
+      return;
+    }
+    submitButton.disabled = true;
+    notice.textContent = "Saving your registration…";
+    try {
+      const { data: { user } } = await window.ACT_SUPABASE.auth.getUser();
       if (!user) {
-        $("#register-notice").textContent = "Sign in with ACT ID before registering.";
+        notice.textContent = "Sign in with ACT ID before registering.";
         return;
       }
-      const form = new FormData(e.target);
       const { data: event } = await window.ACT_SUPABASE
         .from("events")
         .select("id")
@@ -789,27 +986,25 @@
         .limit(1)
         .maybeSingle();
       if (!event) {
-        $("#register-notice").textContent = "Registration opens after an organizer publishes the event.";
+        notice.textContent = "Registration opens after an organizer publishes the event.";
         return;
       }
-      const { data: status, error } = await window.ACT_SUPABASE.rpc("register_for_event", {
-        p_event_id: event.id,
-        p_full_name: name,
-        p_designation: state.role,
-        p_department: String(form.get("department") || ""),
-        p_study_group: String(form.get("group") || ""),
-        p_costume: String(form.get("costume") || ""),
-        p_comment: String(form.get("comment") || "")
-      });
-      $("#register-notice").textContent = error
+      const { buildRegistrationPayload } = await import("./frontend/registration.js");
+      const payload = buildRegistrationPayload(form, event.id, state.role);
+      const { data: status, error } = await window.ACT_SUPABASE.rpc("register_for_event", payload);
+      notice.textContent = error
         ? error.message
         : status === "confirmed"
           ? `Thanks, ${name}. Your registration is confirmed.`
           : status === "rejected"
             ? `Your registration was rejected. Contact an organizer if you need help.`
             : `Thanks, ${name}. Your registration is awaiting organizer approval.`;
-    });
-    e.target.reset();
+      if (!error) formElement.reset();
+    } catch (error) {
+      notice.textContent = error instanceof Error ? error.message : "Registration could not be saved. Please try again.";
+    } finally {
+      submitButton.disabled = false;
+    }
   });
 
   renderChips();
@@ -864,6 +1059,81 @@
     window.ACT_SUPABASE = supabase;
   }
 
+  const actionDialog = document.getElementById("action-dialog");
+  const actionField = document.getElementById("action-dialog-field");
+  const actionInput = document.getElementById("action-dialog-input");
+  let finishActionDialog = null;
+  document.getElementById("action-dialog-cancel").addEventListener("click", () => actionDialog.close());
+  document.getElementById("action-dialog-confirm").addEventListener("click", () => {
+    const finish = finishActionDialog;
+    finishActionDialog = null;
+    actionDialog.close();
+    finish?.(actionField.hidden ? true : actionInput.value);
+  });
+  actionDialog.addEventListener("close", () => {
+    if (finishActionDialog) {
+      finishActionDialog(null);
+      finishActionDialog = null;
+    }
+  });
+  function requestAction({ title, message, input = false, initialValue = "", confirmLabel = "Continue" }) {
+    return new Promise(resolve => {
+      finishActionDialog = resolve;
+      document.getElementById("action-dialog-title").textContent = title;
+      document.getElementById("action-dialog-message").textContent = message;
+      actionField.hidden = !input;
+      actionInput.value = initialValue;
+      document.getElementById("action-dialog-confirm").textContent = confirmLabel;
+      actionDialog.showModal();
+      if (input) actionInput.focus();
+      else document.getElementById("action-dialog-confirm").focus();
+    });
+  }
+  const confirmAction = (title, message, confirmLabel = "Continue") =>
+    requestAction({ title, message, confirmLabel });
+  const requestText = (title, message, initialValue = "", confirmLabel = "Save") =>
+    requestAction({ title, message, input: true, initialValue, confirmLabel });
+  window.ACT_CONFIRM_ACTION = confirmAction;
+  window.ACT_REQUEST_TEXT = requestText;
+
+  async function loadAnnouncements() {
+    const status = document.getElementById("announcement-status");
+    const list = document.getElementById("announcement-list");
+    if (!supabase) {
+      status.textContent = "Announcements will load when ACT ID service configuration is available.";
+      return;
+    }
+    status.textContent = "Loading event announcements…";
+    const { data, error } = await supabase.from("announcements")
+      .select("title,body,created_at")
+      .eq("published", true)
+      .order("created_at", { ascending: false })
+      .limit(20);
+    list.replaceChildren();
+    if (error) {
+      status.textContent = "Announcements could not be loaded right now.";
+      return;
+    }
+    if (!data?.length) {
+      status.textContent = "There are no event announcements yet.";
+      return;
+    }
+    status.textContent = `${data.length} recent announcement${data.length === 1 ? "" : "s"}.`;
+    for (const item of data) {
+      const card = document.createElement("article");
+      card.className = "card";
+      const title = document.createElement("h3");
+      title.textContent = item.title;
+      const body = document.createElement("p");
+      body.textContent = item.body;
+      const date = document.createElement("small");
+      date.textContent = item.created_at ? new Date(item.created_at).toLocaleDateString() : "";
+      card.append(title, body, date);
+      list.append(card);
+    }
+  }
+  loadAnnouncements();
+
   async function loadApplicationRegistry() {
     if (!supabase) return;
     const { data, error } = await supabase
@@ -880,16 +1150,40 @@
   }
   loadApplicationRegistry();
 
+  async function loadDressCatalog() {
+    if (!supabase || typeof window.ACT_LOAD_DRESS_CATALOG !== "function") return;
+    const { data, error } = await supabase.from("dress_catalog")
+      .select("id,name,description,collection,category,image_url,display_order")
+      .eq("enabled", true)
+      .order("display_order");
+    if (!error && data?.length) window.ACT_LOAD_DRESS_CATALOG(data);
+  }
+  loadDressCatalog();
+
   const accountName = document.getElementById("account-name");
   const accountButton = document.getElementById("account-button");
+  const navToggle = document.getElementById("nav-toggle");
+  const navLinks = document.getElementById("nav-links");
   const joinButton = document.getElementById("join-santa");
   const santaStatus = document.getElementById("santa-status");
   const authDialog = document.getElementById("auth-dialog");
   let authMode = "signin";
 
+  navToggle.addEventListener("click", () => {
+    const expanded = navToggle.getAttribute("aria-expanded") === "true";
+    navToggle.setAttribute("aria-expanded", String(!expanded));
+    navToggle.setAttribute("aria-label", expanded ? "Open navigation" : "Close navigation");
+    navLinks.classList.toggle("open", !expanded);
+  });
+  navLinks.querySelectorAll("a").forEach(link => link.addEventListener("click", () => {
+    navToggle.setAttribute("aria-expanded", "false");
+    navToggle.setAttribute("aria-label", "Open navigation");
+    navLinks.classList.remove("open");
+  }));
+
   accountButton.addEventListener("click", async () => {
     if (!supabase) {
-      alert("ACT ID is not configured yet. Add the public Supabase URL and anon key to act-config.js.");
+      santaStatus.textContent = "ACT ID is unavailable until the public Supabase URL and anon key are configured.";
       return;
     }
     const { data } = await supabase.auth.getSession();
@@ -910,52 +1204,85 @@
   });
 
   document.getElementById("auth-close").addEventListener("click", () => authDialog.close());
-  document.querySelectorAll("[data-auth-mode]").forEach(button => {
-    button.addEventListener("click", () => {
-      authMode = button.dataset.authMode;
-      document.querySelectorAll("[data-auth-mode]").forEach(tab => tab.classList.toggle("active", tab === button));
-      document.getElementById("auth-title").textContent =
-        authMode === "signup" ? "Create ACT ID" : authMode === "recovery" ? "Reset password" : "Sign in";
-      document.getElementById("name-field").hidden = authMode !== "signup";
-      document.getElementById("designation-field").hidden = authMode !== "signup";
-      document.getElementById("password-field").hidden = authMode === "recovery";
-      document.getElementById("auth-submit").textContent =
-        authMode === "signup" ? "Create account" : authMode === "recovery" ? "Send recovery email" : "Continue";
-      document.querySelector('#auth-form input[name="password"]').required = authMode !== "recovery";
+  const authTabs = document.querySelectorAll("[data-auth-mode]");
+  const authEmailField = document.getElementById("email-field");
+  const authEmailInput = document.querySelector('#auth-form input[name="email"]');
+  const authPasswordInput = document.querySelector('#auth-form input[name="password"]');
+  function setAuthMode(mode) {
+    authMode = mode;
+    authTabs.forEach(tab => {
+      const active = tab.dataset.authMode === mode;
+      tab.classList.toggle("active", active);
+      tab.setAttribute("aria-selected", String(active));
     });
-  });
+    const completingRecovery = mode === "recovery-complete";
+    document.querySelector(".auth-tabs").hidden = completingRecovery;
+    document.getElementById("auth-title").textContent =
+      mode === "signup" ? "Create ACT ID" : mode === "recovery" ? "Reset password" : completingRecovery ? "Choose a new password" : "Sign in";
+    document.getElementById("name-field").hidden = mode !== "signup";
+    document.getElementById("designation-field").hidden = mode !== "signup";
+    authEmailField.hidden = completingRecovery;
+    authEmailInput.required = !completingRecovery;
+    document.getElementById("password-field").hidden = mode === "recovery";
+    authPasswordInput.required = mode !== "recovery";
+    authPasswordInput.autocomplete = completingRecovery ? "new-password" : "current-password";
+    document.getElementById("auth-submit").textContent =
+      mode === "signup" ? "Create account" : mode === "recovery" ? "Send recovery email" : completingRecovery ? "Update password" : "Continue";
+    document.getElementById("google-login").hidden = completingRecovery;
+    document.getElementById("apple-login").hidden = completingRecovery;
+    document.getElementById("auth-notice").textContent = "";
+  }
+  authTabs.forEach(button => button.addEventListener("click", () => setAuthMode(button.dataset.authMode)));
 
   document.getElementById("auth-form").addEventListener("submit", async event => {
     event.preventDefault();
     if (!supabase) return;
+    const submit = document.getElementById("auth-submit");
+    submit.disabled = true;
+    const idleLabel = submit.textContent;
+    submit.textContent = "Working…";
     const form = new FormData(event.target);
     const email = String(form.get("email")).trim();
     const password = String(form.get("password") || "");
-    let result;
-    if (authMode === "signup") {
-      result = await supabase.auth.signUp({
-        email,
-        password,
-        options: { data: { full_name: String(form.get("fullName")).trim(), designation: form.get("designation") } }
-      });
-    } else if (authMode === "recovery") {
-      result = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/#reset` });
-    } else {
-      result = await supabase.auth.signInWithPassword({ email, password });
+    try {
+      let result;
+      if (authMode === "signup") {
+        result = await supabase.auth.signUp({
+          email,
+          password,
+          options: { data: { full_name: String(form.get("fullName")).trim(), designation: form.get("designation") } }
+        });
+      } else if (authMode === "recovery") {
+        result = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/#reset` });
+      } else if (authMode === "recovery-complete") {
+        result = await supabase.auth.updateUser({ password });
+      } else {
+        result = await supabase.auth.signInWithPassword({ email, password });
+      }
+      document.getElementById("auth-notice").textContent = result.error
+        ? result.error.message
+        : authMode === "signup" ? "Account created. Check your email if verification is required."
+          : authMode === "recovery" ? "Recovery email sent. Open the link to choose a new password."
+            : authMode === "recovery-complete" ? "Password updated. You can now sign in with it."
+              : "Signed in successfully.";
+      if (!result.error && ["recovery-complete", "signin"].includes(authMode)) authDialog.close();
+    } catch {
+      document.getElementById("auth-notice").textContent = "ACT ID could not complete this request. Please try again.";
+    } finally {
+      submit.disabled = false;
+      submit.textContent = idleLabel;
     }
-    const error = result.error;
-    document.getElementById("auth-notice").textContent = error
-      ? error.message
-      : authMode === "signup"
-        ? "Account created. Check your email if verification is required."
-        : authMode === "recovery"
-          ? "Recovery email sent."
-          : "Signed in successfully.";
   });
 
   async function providerLogin(provider) {
     if (!supabase) return;
-    await supabase.auth.signInWithOAuth({ provider, options: { redirectTo: location.origin } });
+    const notice = document.getElementById("auth-notice");
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo: location.origin } });
+      if (error) notice.textContent = error.message;
+    } catch {
+      notice.textContent = `${provider} sign-in is unavailable right now.`;
+    }
   }
   document.getElementById("google-login").addEventListener("click", () => providerLogin("google"));
   document.getElementById("apple-login").addEventListener("click", () => providerLogin("apple"));
@@ -994,6 +1321,12 @@
       profileForm.elements.department.value = profile.department || "";
       profileForm.elements.studyGroup.value = profile.study_group || "";
       profileForm.elements.designation.value = profile.designation || "student";
+      state.role = ["student", "teacher"].includes(profile.designation) ? profile.designation : "student";
+      document.querySelectorAll("[data-role]").forEach(button => {
+        const active = button.dataset.role === state.role;
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-pressed", String(active));
+      });
     }
     window.dispatchEvent(new CustomEvent("act-account-ready", { detail: { client: supabase, user } }));
     const { data: event } = await supabase
@@ -1032,22 +1365,27 @@
     }
   }
   if (supabase) {
-    supabase.auth.onAuthStateChange((_event, session) => {
+    supabase.auth.onAuthStateChange((authEvent, session) => {
+      if (authEvent === "PASSWORD_RECOVERY") {
+        setAuthMode("recovery-complete");
+        if (!authDialog.open) authDialog.showModal();
+      }
       queueMicrotask(() => refreshSession(session));
     });
   }
   refreshSession();
 
-  joinButton.addEventListener("click", () => {
+  joinButton.addEventListener("click", async () => {
     if (!supabase) {
-      alert("ACT ID is not configured yet.");
+      santaStatus.textContent = "ACT ID is not configured for this site.";
       return;
     }
     joinButton.disabled = true;
-    supabase.auth.getUser().then(async ({ data: { user } }) => {
+    santaStatus.textContent = "Joining the event…";
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
       if (!user) {
-        alert("Sign in before joining.");
-        joinButton.disabled = false;
+        santaStatus.textContent = "Sign in before joining.";
         return;
       }
       const { data: event, error: eventError } = await supabase
@@ -1058,43 +1396,53 @@
         .limit(1)
         .maybeSingle();
       if (eventError || !event) {
-        alert("No published event is available yet.");
-        joinButton.disabled = false;
+        santaStatus.textContent = eventError?.message || "No published event is available yet.";
         return;
       }
       const { error } = await supabase.rpc("set_santa_participation", {
         p_event_id: event.id,
         p_active: true
       });
-      if (error) alert(error.message);
+      if (error) santaStatus.textContent = error.message;
       else {
         santaStatus.textContent = "Joined the Secret Santa event.";
         joinButton.textContent = "Joined";
+        document.getElementById("leave-santa").hidden = false;
       }
+    } catch {
+      santaStatus.textContent = "Could not join the event. Please try again.";
+    } finally {
       joinButton.disabled = false;
-    });
+    }
   });
 
   document.getElementById("leave-santa").addEventListener("click", async () => {
     if (!supabase) return;
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return;
-    const { data: event } = await supabase
-      .from("events")
-      .select("id")
-      .eq("status", "published")
-      .limit(1)
-      .maybeSingle();
-    if (!event) return;
-    const { error } = await supabase.rpc("set_santa_participation", {
-      p_event_id: event.id,
-      p_active: false
-    });
-    if (error) santaStatus.textContent = error.message;
-    else {
-      santaStatus.textContent = "You left this Secret Santa event.";
-      joinButton.textContent = "Join again";
-      document.getElementById("leave-santa").hidden = true;
+    const leaveButton = document.getElementById("leave-santa");
+    leaveButton.disabled = true;
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        santaStatus.textContent = "Sign in before leaving the event.";
+        return;
+      }
+      const { data: event, error: eventError } = await supabase
+        .from("events").select("id").eq("status", "published").limit(1).maybeSingle();
+      if (eventError || !event) {
+        santaStatus.textContent = eventError?.message || "No published event is available.";
+        return;
+      }
+      const { error } = await supabase.rpc("set_santa_participation", { p_event_id: event.id, p_active: false });
+      if (error) santaStatus.textContent = error.message;
+      else {
+        santaStatus.textContent = "You left this Secret Santa event.";
+        joinButton.textContent = "Join again";
+        leaveButton.hidden = true;
+      }
+    } catch {
+      santaStatus.textContent = "Could not update participation. Please try again.";
+    } finally {
+      leaveButton.disabled = false;
     }
   });
 
@@ -1117,22 +1465,22 @@
       error ? error.message : "Profile saved.";
   });
 
-  document.getElementById("save-wishlist").addEventListener("click", () => {
+  document.getElementById("save-wishlist").addEventListener("click", async () => {
+    const button = document.getElementById("save-wishlist");
     if (!supabase) {
-      alert("Sign-in and wishlist saving require the Supabase public configuration.");
+      santaStatus.textContent = "Wishlist saving requires ACT ID configuration.";
       return;
     }
-    document.getElementById("save-wishlist").disabled = true;
-    supabase.auth.getUser().then(async ({ data: { user } }) => {
+    button.disabled = true;
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
       if (!user) {
-        alert("Sign in before saving.");
-        document.getElementById("save-wishlist").disabled = false;
+        santaStatus.textContent = "Sign in before saving your wishlist.";
         return;
       }
-      const { data: event } = await supabase.from("events").select("id").eq("status", "published").limit(1).maybeSingle();
-      if (!event) {
-        alert("No published event is available yet.");
-        document.getElementById("save-wishlist").disabled = false;
+      const { data: event, error: eventError } = await supabase.from("events").select("id").eq("status", "published").limit(1).maybeSingle();
+      if (eventError || !event) {
+        santaStatus.textContent = eventError?.message || "No published event is available yet.";
         return;
       }
       const wishlist = document.getElementById("santa-wishlist").value.trim();
@@ -1140,10 +1488,23 @@
         p_event_id: event.id,
         p_wishlist: wishlist
       });
-      alert(error ? error.message : "Wishlist saved.");
-      document.getElementById("save-wishlist").disabled = false;
-    });
+      santaStatus.textContent = error ? error.message : "Wishlist saved.";
+    } catch {
+      santaStatus.textContent = "Could not save your wishlist. Please try again.";
+    } finally {
+      button.disabled = false;
+    }
   });
+
+  function openAdminDialog(title, message) {
+    const dialog = document.getElementById("admin-dialog");
+    const content = document.getElementById("admin-dialog-content");
+    document.getElementById("admin-dialog-title").textContent = title;
+    document.getElementById("admin-dialog-status").textContent = "";
+    content.textContent = message;
+    if (!dialog.open) dialog.showModal();
+    return content;
+  }
 
   document.querySelectorAll(".admin-action").forEach(button => {
     button.addEventListener("click", async () => {
@@ -1174,7 +1535,7 @@
           return;
         }
         if (["restart", "reset", "finalize"].includes(operation)
-          && !confirm(`Confirm Secret Santa ${operation} for this event?`)) return;
+          && !(await confirmAction("Confirm Secret Santa action", `Confirm ${operation} for this event?`, `${operation[0].toUpperCase()}${operation.slice(1)}`))) return;
         notice.textContent = `Running Secret Santa ${operation}...`;
         const body = {
           eventId,
@@ -1221,6 +1582,249 @@
           : excluded ? "Secret Santa exclusion saved." : "Secret Santa exclusion removed.";
         return;
       }
+      if (button.dataset.action === "events") {
+        const content = openAdminDialog("Event management", "Loading events…");
+        const { data: events, error } = await supabase.from("events")
+          .select("id,name,description,starts_at,ends_at,status,created_at")
+          .order("created_at", { ascending: false });
+        if (error) {
+          content.textContent = `Events could not be loaded: ${error.message}`;
+          return;
+        }
+        content.replaceChildren();
+        const form = document.createElement("form");
+        form.className = "form-grid";
+        form.innerHTML = '<label class="full">Event name<input name="name" required maxlength="120"></label><label class="full">Description<textarea name="description" maxlength="2000"></textarea></label><label>Starts at<input name="starts_at" type="datetime-local"></label><label>Ends at<input name="ends_at" type="datetime-local"></label><div class="full"><button class="btn small" type="submit">Save draft</button></div><p class="notice full" role="status"></p>';
+        content.append(form);
+        form.addEventListener("submit", async event => {
+          event.preventDefault();
+          const values = new FormData(form);
+          const save = form.querySelector('button[type="submit"]');
+          save.disabled = true;
+          const { error: saveError } = await supabase.from("events").insert({
+            name: String(values.get("name")).trim(),
+            description: String(values.get("description") || "").trim(),
+            starts_at: values.get("starts_at") ? new Date(values.get("starts_at")).toISOString() : null,
+            ends_at: values.get("ends_at") ? new Date(values.get("ends_at")).toISOString() : null,
+            status: "draft",
+            created_by: user.id
+          });
+          form.querySelector('[role="status"]').textContent = saveError ? saveError.message : "Draft saved. Publish it below when ready.";
+          save.disabled = false;
+          if (!saveError) button.click();
+        });
+        const table = document.createElement("table");
+        table.className = "data-table";
+        table.innerHTML = "<thead><tr><th>Event</th><th>Status</th><th>Event ID</th><th>Actions</th></tr></thead>";
+        const body = document.createElement("tbody");
+        for (const item of events || []) {
+          const row = document.createElement("tr");
+          const titleCell = document.createElement("td");
+          const name = document.createElement("strong");
+          name.textContent = item.name;
+          titleCell.append(name);
+          if (item.description) {
+            const description = document.createElement("p");
+            description.textContent = item.description;
+            titleCell.append(description);
+          }
+          const status = document.createElement("td");
+          status.textContent = item.status;
+          const id = document.createElement("td");
+          id.textContent = item.id;
+          const actions = document.createElement("td");
+          const publish = document.createElement("button");
+          publish.className = "btn small ghost";
+          publish.type = "button";
+          publish.textContent = item.status === "published" ? "Unpublish" : "Publish";
+          publish.addEventListener("click", async () => {
+            if (!await confirmAction("Confirm event visibility", `${item.status === "published" ? "Unpublish" : "Publish"} ${item.name}?`, item.status === "published" ? "Unpublish" : "Publish")) return;
+            publish.disabled = true;
+            const { error: updateError } = await supabase.from("events")
+              .update({ status: item.status === "published" ? "draft" : "published" }).eq("id", item.id);
+            if (updateError) {
+              publish.disabled = false;
+              document.getElementById("admin-dialog-status").textContent = updateError.message;
+            } else button.click();
+          });
+          const useId = document.createElement("button");
+          useId.className = "btn small ghost";
+          useId.type = "button";
+          useId.textContent = "Use for Secret Santa";
+          useId.addEventListener("click", () => {
+            document.getElementById("admin-santa-event-id").value = item.id;
+            notice.textContent = `Secret Santa event set to ${item.name}.`;
+          });
+          actions.append(publish, useId);
+          row.append(titleCell, status, id, actions);
+          body.append(row);
+        }
+        if (!events?.length) {
+          const row = document.createElement("tr");
+          const cell = document.createElement("td");
+          cell.colSpan = 4;
+          cell.textContent = "No events have been created.";
+          row.append(cell);
+          body.append(row);
+        }
+        table.append(body);
+        content.append(table);
+        return;
+      }
+      if (button.dataset.action === "announcements") {
+        const content = openAdminDialog("Announcements", "Loading announcements…");
+        const { data: items, error } = await supabase.from("announcements")
+          .select("id,title,body,published,created_at")
+          .order("created_at", { ascending: false });
+        if (error) {
+          content.textContent = `Announcements could not be loaded: ${error.message}`;
+          return;
+        }
+        content.replaceChildren();
+        const form = document.createElement("form");
+        form.className = "form-grid";
+        form.innerHTML = '<label class="full">Title<input name="title" maxlength="160" required></label><label class="full">Announcement<textarea name="body" maxlength="4000" required></textarea></label><div class="full"><button class="btn small" type="submit">Save draft</button></div><p class="notice full" role="status"></p>';
+        form.addEventListener("submit", async event => {
+          event.preventDefault();
+          const values = new FormData(form);
+          const save = form.querySelector('button[type="submit"]');
+          save.disabled = true;
+          const { error: saveError } = await supabase.from("announcements").insert({
+            title: String(values.get("title")).trim(), body: String(values.get("body")).trim(),
+            published: false, created_by: user.id
+          });
+          form.querySelector('[role="status"]').textContent = saveError ? saveError.message : "Draft saved.";
+          save.disabled = false;
+          if (!saveError) button.click();
+        });
+        content.append(form);
+        const list = document.createElement("div");
+        list.className = "ideas";
+        for (const item of items || []) {
+          const card = document.createElement("article");
+          card.className = "card";
+          const heading = document.createElement("h4");
+          heading.textContent = item.title;
+          const text = document.createElement("p");
+          text.textContent = item.body;
+          const status = document.createElement("p");
+          status.textContent = item.published ? "Published" : "Draft";
+          const publish = document.createElement("button");
+          publish.className = "btn small ghost";
+          publish.type = "button";
+          publish.textContent = item.published ? "Unpublish" : "Publish";
+          publish.addEventListener("click", async () => {
+            publish.disabled = true;
+            const { error: updateError } = await supabase.from("announcements").update({ published: !item.published }).eq("id", item.id);
+            if (updateError) {
+              publish.disabled = false;
+              document.getElementById("admin-dialog-status").textContent = updateError.message;
+            } else button.click();
+          });
+          const remove = document.createElement("button");
+          remove.className = "btn small ghost";
+          remove.type = "button";
+          remove.textContent = "Delete";
+          remove.addEventListener("click", async () => {
+            if (!await confirmAction("Delete announcement", `Delete “${item.title}”?`, "Delete")) return;
+            remove.disabled = true;
+            const { error: deleteError } = await supabase.from("announcements").delete().eq("id", item.id);
+            if (deleteError) {
+              remove.disabled = false;
+              document.getElementById("admin-dialog-status").textContent = deleteError.message;
+            } else button.click();
+          });
+          card.append(heading, text, status, publish, remove);
+          list.append(card);
+        }
+        if (!items?.length) {
+          const empty = document.createElement("p");
+          empty.textContent = "No announcements yet. Save a draft to get started.";
+          list.append(empty);
+        }
+        content.append(list);
+        return;
+      }
+      if (button.dataset.action === "audit" || button.dataset.action === "ai-usage") {
+        const isAudit = button.dataset.action === "audit";
+        const content = openAdminDialog(isAudit ? "Administrator audit history" : "ACT AI usage", "Loading records…");
+        const { data, error } = isAudit
+          ? await supabase.from("audit_logs").select("action,entity,entity_id,created_at").order("created_at", { ascending: false }).limit(100)
+          : await supabase.from("ai_usage").select("provider,model,status,prompt_tokens,completion_tokens,created_at").order("created_at", { ascending: false }).limit(100);
+        if (error) {
+          content.textContent = `Records could not be loaded: ${error.message}`;
+          return;
+        }
+        const columns = isAudit ? ["action", "entity", "entity_id", "created_at"] : ["provider", "model", "status", "prompt_tokens", "completion_tokens", "created_at"];
+        const table = document.createElement("table");
+        table.className = "data-table";
+        const head = document.createElement("thead");
+        const header = document.createElement("tr");
+        columns.forEach(column => { const cell = document.createElement("th"); cell.textContent = column.replaceAll("_", " "); header.append(cell); });
+        head.append(header);
+        const body = document.createElement("tbody");
+        for (const record of data || []) {
+          const row = document.createElement("tr");
+          columns.forEach(column => { const cell = document.createElement("td"); cell.textContent = record[column] == null ? "—" : String(record[column]); row.append(cell); });
+          body.append(row);
+        }
+        if (!data?.length) {
+          const row = document.createElement("tr");
+          const cell = document.createElement("td");
+          cell.colSpan = columns.length;
+          cell.textContent = "No records yet.";
+          row.append(cell);
+          body.append(row);
+        }
+        table.append(head, body);
+        content.replaceChildren(table);
+        return;
+      }
+      if (button.dataset.action === "users") {
+        const content = openAdminDialog("ACT ID users and roles", "Loading account roles…");
+        const { data: roles, error } = await supabase.from("user_roles").select("user_id,role,assigned_at").order("assigned_at", { ascending: false }).limit(200);
+        if (error) {
+          content.textContent = `Account roles could not be loaded: ${error.message}`;
+          return;
+        }
+        const userIds = (roles || []).map(item => item.user_id);
+        const { data: profiles, error: profileError } = userIds.length
+          ? await supabase.from("profiles").select("id,full_name,department,study_group,designation").in("id", userIds)
+          : { data: [], error: null };
+        if (profileError) {
+          content.textContent = `Account profiles could not be loaded: ${profileError.message}`;
+          return;
+        }
+        const byId = new Map((profiles || []).map(profile => [profile.id, profile]));
+        const table = document.createElement("table");
+        table.className = "data-table";
+        table.innerHTML = "<thead><tr><th>Name</th><th>Designation</th><th>Department</th><th>Group</th><th>ACT ID role</th></tr></thead>";
+        const body = document.createElement("tbody");
+        for (const item of roles || []) {
+          const profile = byId.get(item.user_id) || {};
+          const row = document.createElement("tr");
+          [profile.full_name || "Unknown account", profile.designation || "student", profile.department || "—", profile.study_group || "—", item.role].forEach(value => {
+            const cell = document.createElement("td");
+            cell.textContent = value;
+            row.append(cell);
+          });
+          body.append(row);
+        }
+        if (!roles?.length) {
+          const row = document.createElement("tr");
+          const cell = document.createElement("td");
+          cell.colSpan = 5;
+          cell.textContent = "No accounts were returned.";
+          row.append(cell);
+          body.append(row);
+        }
+        table.append(body);
+        const note = document.createElement("p");
+        note.className = "notice";
+        note.textContent = "Role promotion is intentionally unavailable in this browser. Use trusted backend authorization.";
+        content.replaceChildren(note, table);
+        return;
+      }
       if (button.dataset.action === "participants") {
         const dialog = document.getElementById("admin-dialog");
         const content = document.getElementById("admin-dialog-content");
@@ -1242,7 +1846,7 @@
               p_registration_id: reviewButton.dataset.registrationReview,
               p_status: reviewButton.dataset.status
             });
-            notice.textContent = reviewError ? reviewError.message : "Registration status updated.";
+            document.getElementById("admin-dialog-status").textContent = reviewError ? reviewError.message : "Registration status updated.";
             if (!reviewError) button.click();
           });
         });
@@ -1262,19 +1866,109 @@
           content.textContent = error.message;
           return;
         }
-        content.innerHTML = `<table class="data-table"><thead><tr><th>Idea</th><th>Collection</th><th>Status</th><th>Notes</th><th>Actions</th></tr></thead><tbody>${(data || []).map(row => `<tr><td><strong>${escapeHtml(row.title)}</strong><br>${escapeHtml(row.description || "")}</td><td>${escapeHtml(row.collection || "")}</td><td>${escapeHtml(row.status)}</td><td>${escapeHtml(row.organizer_notes || "")}</td><td><div class="table-actions"><button class="btn small" type="button" data-dress-review="${row.id}" data-status="approved">Approve</button><button class="btn small ghost" type="button" data-dress-review="${row.id}" data-status="rejected">Reject</button></div></td></tr>`).join("") || '<tr><td colspan="5">No submissions.</td></tr>'}</tbody></table>`;
+        content.innerHTML = `<table class="data-table"><thead><tr><th>Idea</th><th>Collection</th><th>Status</th><th>Notes</th><th>Actions</th></tr></thead><tbody>${(data || []).map(row => `<tr><td><strong>${escapeHtml(row.title)}</strong><br>${escapeHtml(row.description || "")}</td><td>${escapeHtml(row.collection || "")}</td><td>${escapeHtml(row.status)}</td><td>${escapeHtml(row.organizer_notes || "")}</td><td><div class="table-actions"><button class="btn small" type="button" data-dress-review="${row.id}" data-status="approved">Approve</button><button class="btn small ghost" type="button" data-dress-review="${row.id}" data-status="changes_requested">Request changes</button><button class="btn small ghost" type="button" data-dress-review="${row.id}" data-status="rejected">Reject</button></div></td></tr>`).join("") || '<tr><td colspan="5">No submissions.</td></tr>'}</tbody></table>`;
         content.querySelectorAll("[data-dress-review]").forEach(reviewButton => {
           reviewButton.addEventListener("click", async () => {
-            const notes = prompt("Organizer note (optional)", "") || null;
+            const notes = await requestText("Review outfit submission", "Organizer note (optional)", "", "Save review");
+            if (notes === null) return;
             const { error: reviewError } = await supabase.rpc("review_dress_submission", {
               p_submission_id: reviewButton.dataset.dressReview,
               p_status: reviewButton.dataset.status,
               p_organizer_notes: notes
             });
-            notice.textContent = reviewError ? reviewError.message : "Submission status updated.";
+            document.getElementById("admin-dialog-status").textContent = reviewError ? reviewError.message : "Submission status updated.";
             if (!reviewError) button.click();
           });
         });
+        return;
+      }
+      if (button.dataset.action === "catalog") {
+        const content = openAdminDialog("Dress catalog", "Loading catalog…");
+        const { data: entries, error } = await supabase.from("dress_catalog")
+          .select("id,name,description,collection,category,image_url,enabled,display_order")
+          .order("display_order");
+        if (error) {
+          content.textContent = `Dress catalog could not be loaded: ${error.message}`;
+          return;
+        }
+        content.replaceChildren();
+        const form = document.createElement("form");
+        form.className = "form-grid";
+        form.innerHTML = '<label>Name<input name="name" maxlength="120" required></label><label>Collection<input name="collection" maxlength="80"></label><label>Category<input name="category" maxlength="80"></label><label class="full">Description<textarea name="description" maxlength="1000"></textarea></label><label class="full">Image URL (HTTPS)<input name="image_url" type="url" placeholder="https://…"></label><div class="full"><button class="btn small" type="submit">Add catalog entry</button></div><p class="notice full" role="status"></p>';
+        form.addEventListener("submit", async event => {
+          event.preventDefault();
+          const values = new FormData(form);
+          const imageUrl = String(values.get("image_url") || "").trim();
+          if (imageUrl) {
+            try {
+              const parsed = new URL(imageUrl);
+              if (parsed.protocol !== "https:" || parsed.username || parsed.password) throw new Error();
+            } catch {
+              form.querySelector('[role="status"]').textContent = "Use a valid HTTPS image URL without embedded credentials.";
+              return;
+            }
+          }
+          const save = form.querySelector('button[type="submit"]');
+          save.disabled = true;
+          const { error: saveError } = await supabase.from("dress_catalog").insert({
+            name: String(values.get("name")).trim(),
+            description: String(values.get("description") || "").trim(),
+            collection: String(values.get("collection") || "").trim() || null,
+            category: String(values.get("category") || "").trim() || null,
+            image_url: imageUrl || null,
+            enabled: true,
+            display_order: (entries || []).length * 10 + 10
+          });
+          form.querySelector('[role="status"]').textContent = saveError ? saveError.message : "Catalog entry added.";
+          save.disabled = false;
+          if (!saveError) {
+            await loadDressCatalog();
+            button.click();
+          }
+        });
+        content.append(form);
+        const table = document.createElement("table");
+        table.className = "data-table";
+        table.innerHTML = "<thead><tr><th>Name</th><th>Collection</th><th>Category</th><th>Status</th><th>Action</th></tr></thead>";
+        const body = document.createElement("tbody");
+        for (const item of entries || []) {
+          const row = document.createElement("tr");
+          [item.name, item.collection || "—", item.category || "—", item.enabled ? "Enabled" : "Hidden"].forEach(value => {
+            const cell = document.createElement("td");
+            cell.textContent = value;
+            row.append(cell);
+          });
+          const action = document.createElement("td");
+          const toggle = document.createElement("button");
+          toggle.className = "btn small ghost";
+          toggle.type = "button";
+          toggle.textContent = item.enabled ? "Hide" : "Show";
+          toggle.addEventListener("click", async () => {
+            toggle.disabled = true;
+            const { error: updateError } = await supabase.from("dress_catalog")
+              .update({ enabled: !item.enabled }).eq("id", item.id);
+            if (updateError) {
+              document.getElementById("admin-dialog-status").textContent = updateError.message;
+              toggle.disabled = false;
+            } else {
+              await loadDressCatalog();
+              button.click();
+            }
+          });
+          action.append(toggle);
+          row.append(action);
+          body.append(row);
+        }
+        if (!entries?.length) {
+          const row = document.createElement("tr");
+          const cell = document.createElement("td");
+          cell.colSpan = 5;
+          cell.textContent = "The catalog has no entries yet. Add the first entry above.";
+          row.append(cell);
+          body.append(row);
+        }
+        table.append(body);
+        content.append(table);
         return;
       }
       if (button.dataset.action === "applications") {
@@ -1285,13 +1979,53 @@
         dialog.showModal();
         const { data, error } = await supabase
           .from("applications")
-          .select("name,icon,category,integration_type,url,enabled,display_order")
+          .select("id,name,icon,category,integration_type,url,enabled,display_order")
           .order("display_order");
         if (error) {
           content.textContent = error.message;
           return;
         }
-        content.innerHTML = `<table class="data-table"><thead><tr><th>App</th><th>Category</th><th>Integration</th><th>Route</th><th>Enabled</th></tr></thead><tbody>${(data || []).map(row => `<tr><td>${escapeHtml(row.icon || "")} ${escapeHtml(row.name)}</td><td>${escapeHtml(row.category || "")}</td><td>${escapeHtml(row.integration_type)}</td><td>${escapeHtml(row.url)}</td><td>${row.enabled ? "Yes" : "No"}</td></tr>`).join("") || '<tr><td colspan="5">No applications.</td></tr>'}</tbody></table>`;
+        content.replaceChildren();
+        const table = document.createElement("table");
+        table.className = "data-table";
+        table.innerHTML = "<thead><tr><th>App</th><th>Category</th><th>Integration</th><th>Route</th><th>Enabled</th><th>Action</th></tr></thead>";
+        const body = document.createElement("tbody");
+        for (const app of data || []) {
+          const row = document.createElement("tr");
+          const values = [String(app.icon || "") + " " + app.name, app.category || "—", app.integration_type, app.url, app.enabled ? "Yes" : "No"];
+          values.forEach(value => { const cell = document.createElement("td"); cell.textContent = value; row.append(cell); });
+          const action = document.createElement("td");
+          const locked = String(app.name).toLowerCase() === "act esports";
+          const toggle = document.createElement("button");
+          toggle.className = "btn small ghost";
+          toggle.type = "button";
+          toggle.textContent = locked ? "Owner confirmation required" : app.enabled ? "Disable" : "Enable";
+          toggle.disabled = locked;
+          toggle.addEventListener("click", async () => {
+            const nextEnabled = !app.enabled;
+            if (!await confirmAction("Confirm application visibility", `${nextEnabled ? "Enable" : "Disable"} ${app.name} in the public launcher?`, nextEnabled ? "Enable" : "Disable")) return;
+            toggle.disabled = true;
+            const { error: updateError } = await supabase.from("applications")
+              .update({ enabled: nextEnabled }).eq("id", app.id);
+            if (updateError) {
+              document.getElementById("admin-dialog-status").textContent = updateError.message;
+              toggle.disabled = false;
+            } else button.click();
+          });
+          action.append(toggle);
+          row.append(action);
+          body.append(row);
+        }
+        if (!data?.length) {
+          const row = document.createElement("tr");
+          const cell = document.createElement("td");
+          cell.colSpan = 6;
+          cell.textContent = "No applications in the registry.";
+          row.append(cell);
+          body.append(row);
+        }
+        table.append(body);
+        content.append(table);
         return;
       }
       if (button.dataset.action === "integrations") {

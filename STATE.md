@@ -4,6 +4,18 @@ Updated 2026-12-18.
 
 ## Verified this session
 
+- Live integration baseline: branch `feat/act-santa-phase1-hardening`, HEAD `85c3a4a7d715f842cbb76a5d6aef44b7841820a2`.
+- Live remote feature HEAD matched `85c3a4a7d715f842cbb76a5d6aef44b7841820a2`; remote `main` remained `bbcb4d935c61d1834b23f224fdbf5731818dbb1e`.
+- Concurrent frontend implementation is preserved in `index.html`, `frontend/registration.js`, and `tests/frontend/registration.test.js`.
+- Backend migration `20261221_008_dress_submission_image_paths.sql` is prepared locally for separate personal and inspiration image paths.
+- Shared test suite now validates legacy and separated dress-submission image-path persistence.
+- `npm test`, `npm run build`, `npm run validate:openapi`, and `git diff --check` pass locally.
+- No live Supabase migration, live database RLS check, live OAuth, provider request, Netlify preview, or production deployment was performed.
+- Copilot integration audit resumed in the shared workspace.
+- Concurrent frontend implementation is present in `index.html`, `frontend/registration.js`, and `tests/frontend/registration.test.js`; it was preserved and not overwritten.
+- Shared `npm test` now includes the frontend registration payload test.
+- GitHub Actions now syntax-checks the frontend module and frontend test.
+- Full test suite, build, OpenAPI lint and diff checks passed after integrating the focused frontend test.
 - Shared multi-agent coordination started on branch `feat/act-santa-phase1-hardening`.
 - Local and remote feature HEAD verified as `4adfcb4c1b510dd4e1af09a5d98e2caba83d8da4`.
 - `feat/act-santa-phase1-hardening` was published at `4adfcb4c1b510dd4e1af09a5d98e2caba83d8da4`.

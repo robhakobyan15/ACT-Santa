@@ -24,8 +24,13 @@ Copilot CLI is responsible for final integration, full-project validation, commi
 
 ## Current status
 
+- `PASS`: live shared repository baseline verified at HEAD `85c3a4a7d715f842cbb76a5d6aef44b7841820a2`
+- `IMPLEMENTED`: ACT Santa 5.0 frontend and migration 008 work exists in the shared working tree
+- `PASS`: final shared tests, build and OpenAPI validation
 - `PASS`: shared state, remote branch and integration commit verified
 - `PASS`: full local test, build and OpenAPI validation
+- `PASS`: frontend registration test integrated into shared CI
+- `PASS`: frontend registration payload test integrated
 - `PASS`: final remote branch CI run `50777641158`
 - `PASS`: remote feature CI workflow is active and the latest observed run at `50759340315` passed
 - `BLOCKED`: Draft PR creation requires an authenticated GitHub PR-write session or integration

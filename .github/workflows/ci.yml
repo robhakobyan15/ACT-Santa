@@ -22,3 +22,5 @@ jobs:
       - run: npm test
       - run: npm run validate:openapi
       - run: find netlify/functions supabase/functions -name '*.js' -print0 | xargs -0 -n1 node --check
+      - run: node --check frontend/registration.js
+      - run: node --check tests/frontend/registration.test.js
