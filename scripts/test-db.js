@@ -66,8 +66,9 @@ try {
   else {
     await cp(join(repoRoot, "supabase/migrations"), join(tempSupabase, "migrations"), { recursive: true });
     let dbContainer = null;
+    let containers = { status: 1, stdout: "" };
     for (let attempt = 0; attempt < 30 && !dbContainer; attempt += 1) {
-      const containers = spawnSync("docker", ["ps", "--format", "{{.Names}}"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+      containers = spawnSync("docker", ["ps", "--format", "{{.Names}}"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
       dbContainer = containers.status === 0
         ? String(containers.stdout || "").split(/\r?\n/).map(name => name.trim()).find(name =>
             /^supabase_db_/i.test(name) || /postgres/i.test(name)
