@@ -102,6 +102,9 @@
 
 ## Final repository hardening
 
+- Final published hardening HEAD: `bd841923575d3fbe7fdc2b221d013d4511aed565`.
+- GitHub Actions run `50801069804`: PASS.
+
 - Added migration 010 and pgTAP coverage for gift details and AI usage security.
 - Added `record-ai-usage` Edge contract and mock tests.
 - Added `test:db` and migration static validation.

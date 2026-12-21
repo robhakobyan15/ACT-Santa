@@ -4,6 +4,9 @@ Updated 2026-12-18.
 
 ## Verified this session
 
+- Final hardening commit published: `bd841923575d3fbe7fdc2b221d013d4511aed565`.
+- GitHub Actions run `50801069804` completed successfully for that exact commit.
+
 - Added migration `20261221_010_santa_gift_details_hardening.sql` for published-event checks, finalized-match locks, fixed AI quota, service-role-only AI usage, and private storage limits.
 - Added the `record-ai-usage` Supabase Edge Function and routed Netlify AI usage recording through it.
 - Added static migration validation and isolated database runner scripts.

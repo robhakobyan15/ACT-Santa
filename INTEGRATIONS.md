@@ -17,6 +17,9 @@ Updated 2026-12-18. “Connected” means an actual authorized provider call suc
 
 ## ACT Santa 5.0 implementation status
 
+- Final remote feature HEAD: `bd841923575d3fbe7fdc2b221d013d4511aed565`.
+- GitHub Actions run `50801069804`: PASS.
+
 - Frontend: responsive navigation, announcements, live status, registration loading/error handling, dress personal/inspiration image fields, pending submission editing and expanded admin surfaces are present in the working tree.
 - Backend: migration 008 adds separate `personal_image_path` and `inspiration_image_path` columns and column-level authenticated update grants.
 - Remaining runtime verification: migration 008 is unapplied; pgTAP is not run without an isolated PostgreSQL/Supabase runtime.
