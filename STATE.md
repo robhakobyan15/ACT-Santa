@@ -4,6 +4,11 @@ Updated 2026-12-18.
 
 ## Verified this session
 
+- `feat/act-santa-phase1-hardening` was published successfully to `origin` at `4fd3a35d9ea90b6f4129ba10ffeda283357cacdb`.
+- Remote `main` remains `bbcb4d935c61d1834b23f224fdbf5731818dbb1e`; the feature branch is 16 commits ahead.
+- GitHub Actions run `50758905393` completed successfully for the remote feature branch. All workflow steps, including `npm ci`, build, tests, OpenAPI lint, and JavaScript syntax checks, passed.
+- No Draft PR was created: the GitHub browser session is signed out, and no GitHub pull-request write tool is available in the active integration.
+- The browser PR URL is available, but GitHub login is required to create it.
 - Follow-up security hardening keeps `SUPABASE_SERVICE_ROLE_KEY` out of Netlify. Netlify now sends the organizer's ACT ID bearer session and a minimal check result to the new `record-integration-check` Supabase Edge Function. The function validates the JWT, reads the organizer/admin role with Supabase Edge-only service credentials, derives the actor ID itself, and calls the service-role-only database RPC.
 - Added explicit JWT gateway verification for the new audit Edge Function and mocked checks for session validation, role rejection, payload validation, and server-derived actor attribution. Netlify tests verify it forwards only the caller session/public anon key.
 - Updated `.env.example`, `INTEGRATIONS.md`, and the admin status text to describe the reduced credential scope. No production Supabase function was deployed and no migration was applied.
