@@ -57,14 +57,18 @@ try {
   const dbPort = 40000 + randomBytes(2).readUInt16BE(0) % 18000;
   const isolatedConfig = `${config.trimEnd()}\n\n[db]\nport = ${dbPort}\nshadow_port = ${dbPort + 1}\n`;
   await writeFile(join(tempSupabase, "config.toml"), isolatedConfig, { mode: 0o600 });
-  await cp(join(repoRoot, "supabase/migrations"), join(tempSupabase, "migrations"), { recursive: true });
   await cp(join(repoRoot, "supabase/tests"), join(tempSupabase, "tests"), { recursive: true });
+  await mkdir(join(tempSupabase, "migrations"), { recursive: true });
 
   startAttempted = true;
   const excluded = "imgproxy,mailpit,studio,analytics,vector,edge-runtime,postgres-meta,supavisor";
   if (!run(["start", "--exclude", excluded], "isolated Supabase start")) process.exitCode = 1;
-  else if (!run(["test", "db", "--jobs", "1"], "pgTAP database suite", { showOutput: true })) process.exitCode = 1;
   else {
+    await cp(join(repoRoot, "supabase/migrations"), join(tempSupabase, "migrations"), { recursive: true });
+    if (!run(["migration", "up", "--local"], "ordered local migration apply")) process.exitCode = 1;
+    else if (!run(["test", "db", "--jobs", "1"], "pgTAP database suite", { showOutput: true })) process.exitCode = 1;
+  }
+  if (process.exitCode !== 1) {
     testSucceeded = true;
     console.log("PASS: all migrations applied by the isolated local Supabase stack and every pgTAP file passed.");
   }
