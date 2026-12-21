@@ -146,6 +146,10 @@
 
 ## Database runner continuation
 
+- The runner now uses only Supabase CLI and Docker with a random local project ID.
+- It never accepts `ACT_TEST_DATABASE_URL` or another external PostgreSQL URL.
+- Unsafe direct truncation of `supabase_migrations.schema_migrations` was removed.
+
 - Exact commit `fe4a9af29d363ff6d0cfeb99c003469a6c9b8f13` ran CI but failed in `npm run test:db` during local Supabase stack startup.
 - The runner now surfaces bounded start/test stdout and stderr on failure.
 - Stale gift-details pgTAP assertions were corrected for migration 011's no-argument quota and idempotent usage RPC signatures.

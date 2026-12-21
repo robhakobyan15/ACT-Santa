@@ -65,49 +65,8 @@ try {
   if (!run(["start", "--exclude", excluded], "isolated Supabase start")) process.exitCode = 1;
   else {
     await cp(join(repoRoot, "supabase/migrations"), join(tempSupabase, "migrations"), { recursive: true });
-    let dbContainer = null;
-    let containers = { status: 1, stdout: "" };
-    for (let attempt = 0; attempt < 30 && !dbContainer; attempt += 1) {
-      containers = spawnSync("docker", ["ps", "--format", "{{.Names}}"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
-      dbContainer = containers.status === 0
-        ? String(containers.stdout || "").split(/\r?\n/).map(name => name.trim()).find(name =>
-            /^supabase_db_/i.test(name) || /postgres/i.test(name)
-          )
-        : null;
-      if (!dbContainer) await new Promise(resolve => setTimeout(resolve, 500));
-    }
-    let clearHistory = { status: 1, error: null };
-    if (dbContainer) {
-      clearHistory = spawnSync("docker", [
-        "exec",
-        dbContainer,
-        "psql",
-        "-U",
-        "postgres",
-        "-d",
-        "postgres",
-        "-v",
-        "ON_ERROR_STOP=1",
-        "-c",
-        "truncate table supabase_migrations.schema_migrations;"
-      ], { encoding: "utf8", stdio: "ignore" });
-    }
-    if (clearHistory.error || clearHistory.status !== 0) {
-      console.error("FAIL: disposable Supabase migration history could not be reset.");
-      if (!dbContainer) {
-        const names = String(containers.stdout || "").trim();
-        console.error(names ? `Available temp containers: ${names.slice(0, 2000)}` : "No running containers were returned by Docker.");
-      } else if (clearHistory.stderr) {
-        console.error(String(clearHistory.stderr).slice(-4000));
-      }
-      process.exitCode = 1;
-    }
-    if (process.exitCode === 1) {
-      // Stop below; do not run migrations or pgTAP in an uncleared temp stack.
-    } else {
     if (!run(["db", "reset", "--local", "--no-seed"], "isolated local migration reset")) process.exitCode = 1;
     else if (!run(["test", "db", "--jobs", "1"], "pgTAP database suite", { showOutput: true })) process.exitCode = 1;
-    }
   }
   if (process.exitCode !== 1) {
     testSucceeded = true;

@@ -28,6 +28,10 @@ Updated 2026-12-18.
 - `npm run validate:migrations`: PASS.
 - `npm run test:db`: BLOCKED; `ACT_TEST_DATABASE_URL` is unavailable.
 - The isolated runner now exposes bounded Supabase start/test stderr so exact CI failures are actionable.
+- `scripts/test-db.js` is local-only: it never accepts an external database URL and uses a random disposable Supabase project.
+- Direct Docker migration-history truncation was removed; it was unsafe and not required for a clean disposable reset.
+- Local `npm run test:db`: BLOCKED because Supabase CLI/Docker are unavailable on this machine.
+- GitHub CI setup covers Supabase CLI/Docker, but exact database migration/pgTAP success has not been achieved; do not report pgTAP PASS.
 - Migration `20261217_002_security_hardening.sql` was corrected for a clean-stack PL/pgSQL `end if` syntax defect.
 - The migration fix and migration 011 are repository-side changes; no production migration was applied.
 
