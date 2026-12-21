@@ -38,7 +38,7 @@ function installFetch(providerHandler) {
     calls.push({ url, init });
     if (url.endsWith("/auth/v1/user")) return response({ id: "user-123" });
     if (url.endsWith("/rpc/consume_act_ai_quota")) return response(true);
-    if (url.endsWith("/rpc/record_act_ai_usage")) return response(null, 204);
+    if (url.endsWith("/functions/v1/record-ai-usage")) return response({ recorded: true });
     return providerHandler(url, init);
   };
 }
@@ -71,13 +71,13 @@ try {
   const openaiRequest = calls.find(call => call.url.includes("api.openai.com"));
   assert.equal(openaiRequest.init.headers.Authorization, "Bearer private-openai-test-key");
   assert.equal(JSON.stringify(openai).includes("private-openai-test-key"), false);
-  const openaiUsage = calls.find(call => call.url.endsWith("/rpc/record_act_ai_usage"));
+  const openaiUsage = calls.find(call => call.url.endsWith("/functions/v1/record-ai-usage"));
   assert.deepEqual(JSON.parse(openaiUsage.init.body), {
-    p_provider: "openai",
-    p_model: "test-openai-model",
-    p_status: "success",
-    p_prompt_tokens: 31,
-    p_completion_tokens: 12
+    provider: "openai",
+    model: "test-openai-model",
+    status: "success",
+    prompt_tokens: 31,
+    completion_tokens: 12
   });
 
   configure("gemini");
@@ -100,7 +100,7 @@ try {
     calls.push({ url, init });
     if (url.endsWith("/auth/v1/user")) return response({ id: "user-123" });
     if (url.endsWith("/rpc/consume_act_ai_quota")) return response(false);
-    if (url.endsWith("/rpc/record_act_ai_usage")) return response(null, 204);
+    if (url.endsWith("/functions/v1/record-ai-usage")) return response({ recorded: true });
     throw new Error(`Provider must not be called: ${url}`);
   };
   const rateLimited = await handler(event());
@@ -121,8 +121,8 @@ try {
   const timeout = await handler(event());
   assert.equal(timeout.statusCode, 504);
   assert.equal(aborted, true);
-  const timeoutUsage = calls.find(call => call.url.endsWith("/rpc/record_act_ai_usage"));
-  assert.equal(JSON.parse(timeoutUsage.init.body).p_status, "timeout");
+  const timeoutUsage = calls.find(call => call.url.endsWith("/functions/v1/record-ai-usage"));
+  assert.equal(JSON.parse(timeoutUsage.init.body).status, "timeout");
 
   configure();
   process.env.ACT_AI_FALLBACK_MODEL = "test-fallback-model";

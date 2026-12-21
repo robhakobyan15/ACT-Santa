@@ -106,6 +106,116 @@ paths:
         '403': { description: Organizer or administrator role required }
         '405': { description: Only POST is supported }
         '503': { description: Identity, role, or audit persistence unavailable }
+  /rest/v1/rpc/register_for_event:
+    servers:
+      - url: https://{project}.supabase.co
+        variables:
+          project:
+            default: egzjctpfrwxoaapggglc
+    post:
+      operationId: registerForACTSantaEvent
+      security:
+        - bearerAuth: []
+          supabaseAnonKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterForEventRequest'
+      responses:
+        '200':
+          description: Registration status
+          content:
+            application/json:
+              schema:
+                type: string
+                enum: [pending, confirmed, rejected]
+        '400': { description: Invalid registration fields or event }
+        '401': { description: Authentication required }
+        '409': { description: Event is not open for registration }
+  /rest/v1/rpc/set_santa_participation:
+    servers:
+      - url: https://{project}.supabase.co
+        variables:
+          project:
+            default: egzjctpfrwxoaapggglc
+    post:
+      operationId: setSantaParticipation
+      security:
+        - bearerAuth: []
+          supabaseAnonKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [p_event_id, p_active]
+              properties:
+                p_event_id: { type: string, format: uuid }
+                p_active: { type: boolean }
+      responses:
+        '200': { description: Participation updated }
+        '400': { description: Invalid participation request }
+        '401': { description: Authentication required }
+        '409': { description: Event is closed or matching is finalized }
+  /rest/v1/rpc/update_my_santa_gift_details:
+    servers:
+      - url: https://{project}.supabase.co
+        variables:
+          project:
+            default: egzjctpfrwxoaapggglc
+    post:
+      operationId: updateMySantaGiftDetails
+      security:
+        - bearerAuth: []
+          supabaseAnonKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SantaGiftDetailsRequest'
+      responses:
+        '200': { description: Gift details updated }
+        '400': { description: Invalid gift details or event state }
+        '401': { description: Authentication required }
+        '409': { description: Event is closed or matching is finalized }
+  /rest/v1/rpc/get_my_santa_recipient:
+    servers:
+      - url: https://{project}.supabase.co
+        variables:
+          project:
+            default: egzjctpfrwxoaapggglc
+    post:
+      operationId: getMySantaRecipient
+      security:
+        - bearerAuth: []
+          supabaseAnonKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [p_event_id]
+              properties:
+                p_event_id: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Gift-relevant recipient details for the authenticated giver
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/SantaRecipient'
+                  - type: object
+                    nullable: true
+        '401': { description: Authentication required }
+        '409': { description: Matching is not finalized or giver is not authorized }
 components:
   securitySchemes:
     bearerAuth:
@@ -118,6 +228,40 @@ components:
       name: apikey
       description: Public Supabase anon key; never a service-role key.
   schemas:
+    RegisterForEventRequest:
+      type: object
+      additionalProperties: false
+      required: [p_event_id, p_full_name, p_designation]
+      properties:
+        p_event_id: { type: string, format: uuid }
+        p_full_name: { type: string, minLength: 1, maxLength: 80 }
+        p_designation: { type: string, enum: [student, teacher] }
+        p_department: { type: string, maxLength: 80 }
+        p_study_group: { type: string, maxLength: 30 }
+        p_costume: { type: string, maxLength: 60 }
+        p_comment: { type: string, maxLength: 300 }
+    SantaGiftDetailsRequest:
+      type: object
+      additionalProperties: false
+      required: [p_event_id, p_wishlist, p_gift_preferences, p_notes]
+      properties:
+        p_event_id: { type: string, format: uuid }
+        p_wishlist: { type: string, maxLength: 500 }
+        p_gift_preferences:
+          type: object
+          maxProperties: 100
+          additionalProperties: { type: string, maxLength: 300 }
+        p_notes: { type: string, maxLength: 1000 }
+    SantaRecipient:
+      type: object
+      required: [full_name, wishlist, gift_preferences, notes]
+      properties:
+        full_name: { type: string }
+        wishlist: { type: string }
+        gift_preferences:
+          type: object
+          additionalProperties: true
+        notes: { type: string }
     Integration:
       type: object
       required: [id, name, enabled, status, configured, missingConfiguration, credentials, authentication, scopes, capabilities, apiVersion, documentation, dataClassification, owner, lastCheckedAt]

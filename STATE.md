@@ -4,6 +4,16 @@ Updated 2026-12-18.
 
 ## Verified this session
 
+- Added migration `20261221_010_santa_gift_details_hardening.sql` for published-event checks, finalized-match locks, fixed AI quota, service-role-only AI usage, and private storage limits.
+- Added the `record-ai-usage` Supabase Edge Function and routed Netlify AI usage recording through it.
+- Added static migration validation and isolated database runner scripts.
+- Removed duplicate Dress Code ranked-choice controls and added UI contract coverage.
+- `npm test`: PASS.
+- `npm run build`: PASS.
+- `npm run validate:openapi`: PASS.
+- `npm run validate:migrations`: PASS.
+- `npm run test:db`: BLOCKED; `ACT_TEST_DATABASE_URL` is unavailable.
+
 - Live integration baseline: branch `feat/act-santa-phase1-hardening`, HEAD `85c3a4a7d715f842cbb76a5d6aef44b7841820a2`.
 - Live remote feature HEAD matched `85c3a4a7d715f842cbb76a5d6aef44b7841820a2`; remote `main` remained `bbcb4d935c61d1834b23f224fdbf5731818dbb1e`.
 - Concurrent frontend implementation is preserved in `index.html`, `frontend/registration.js`, and `tests/frontend/registration.test.js`.

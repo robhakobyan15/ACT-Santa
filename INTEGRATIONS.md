@@ -21,6 +21,8 @@ Updated 2026-12-18. “Connected” means an actual authorized provider call suc
 - Backend: migration 008 adds separate `personal_image_path` and `inspiration_image_path` columns and column-level authenticated update grants.
 - Remaining runtime verification: migration 008 is unapplied; pgTAP is not run without an isolated PostgreSQL/Supabase runtime.
 - Secret Santa, wishlist, event, announcement, catalog and admin operations remain subject to their existing Supabase RPC/RLS contracts and require live database verification.
+- Migration 010 hardens legacy and combined gift-detail RPCs, fixes AI quota accounting to a server-controlled limit, routes AI usage through an Edge Function, and constrains the private dress bucket to JPG/PNG/WebP and 10 MB.
+- `npm run test:db` exists but is BLOCKED until an isolated `ACT_TEST_DATABASE_URL` and `psql`/Supabase-compatible database are available.
 
 ## Database artifact status
 

@@ -150,13 +150,17 @@ function extractOpenAIText(output) {
 }
 
 async function recordUsage(provider, model, status, promptTokens, completionTokens, authorization) {
-  const result = await rpc("record_act_ai_usage", {
-    p_provider: provider,
-    p_model: model,
-    p_status: status,
-    p_prompt_tokens: promptTokens,
-    p_completion_tokens: completionTokens
-  }, authorization);
+  if (!process.env.SUPABASE_URL || !process.env.SUPABASE_ANON_KEY) return false;
+  const result = await supabaseRequest("/functions/v1/record-ai-usage", authorization, {
+    method: "POST",
+    body: JSON.stringify({
+      provider,
+      model,
+      status,
+      prompt_tokens: promptTokens,
+      completion_tokens: completionTokens
+    })
+  });
   return result.ok;
 }
 

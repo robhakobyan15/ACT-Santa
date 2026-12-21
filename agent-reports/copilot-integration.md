@@ -99,6 +99,14 @@
 - Live branch and HEAD: `feat/act-santa-phase1-hardening` at `85c3a4a7d715f842cbb76a5d6aef44b7841820a2`.
 - Published integration commit: `32fca4746b0ae3219d32af3cb53bf4ce8079e295`.
 - GitHub Actions run `50780289355`: PASS.
+
+## Final repository hardening
+
+- Added migration 010 and pgTAP coverage for gift details and AI usage security.
+- Added `record-ai-usage` Edge contract and mock tests.
+- Added `test:db` and migration static validation.
+- Updated OpenAPI with implemented Supabase gift/registration/participation/recipient RPC contracts.
+- Full repository test suite, build and contract validation pass.
 - Remote feature branch matched the live reported branch head.
 - Full `npm test`: PASS.
 - `npm run build`: PASS.

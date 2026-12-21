@@ -1,0 +1,23 @@
+import { readdirSync, readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+
+const migrations = readdirSync("supabase/migrations")
+  .filter(file => /^\d.*\.sql$/.test(file))
+  .sort();
+assert.ok(migrations.length >= 10, "Expected the numbered migration set");
+
+const destructive = /\b(drop\s+table\b|truncate\s+table\b|delete\s+from\s+\w+\s*;)/i;
+for (const file of migrations) {
+  const sql = readFileSync(`supabase/migrations/${file}`, "utf8");
+  assert.doesNotMatch(sql, destructive, `${file} contains an unsafe broad destructive statement`);
+  assert.doesNotMatch(sql, /supabase\.co\/[^;]*service[_-]?role/i, `${file} contains a live service-role URL`);
+}
+
+const latest = readFileSync("supabase/migrations/20261221_010_santa_gift_details_hardening.sql", "utf8");
+assert.match(latest, /Event is not open for gift details/);
+assert.match(latest, /Gift details cannot change after matching finalization/);
+assert.match(latest, /record_act_ai_usage_server/);
+assert.match(latest, /allowed_mime_types/);
+assert.match(latest, /10485760/);
+
+console.log(`Validated ${migrations.length} migration files: no broad destructive SQL or embedded live service-role URL found.`);

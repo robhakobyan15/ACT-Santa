@@ -1,5 +1,5 @@
 -- Participants can edit only their own gift details through this guarded RPC.
-drop function if exists public.update_my_santa_gift_details(uuid, jsonb, text);
+drop function if exists public.update_my_santa_gift_details(uuid, text, jsonb, text);
 
 create or replace function public.update_my_santa_gift_details(
   p_event_id uuid,

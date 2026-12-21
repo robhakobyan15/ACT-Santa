@@ -20,6 +20,15 @@ assert.match(html, /data-action="events"/);
 assert.match(html, /data-action="ai-usage"/);
 assert.match(html, /PASSWORD_RECOVERY/);
 assert.match(html, /updateUser\(\{ password \}\)/);
+const renderIdeasSource = html.slice(
+  html.indexOf("function renderIdeas"),
+  html.indexOf('  $("#search")', html.indexOf("function renderIdeas"))
+);
+assert.equal(
+  (renderIdeasSource.match(/Add to ranked choices/g) || []).length,
+  1,
+  "Each pending/approved dress submission implementation must contain one ranked-choice control"
+);
 assert.doesNotMatch(html, /\b(?:alert|confirm|prompt)\s*\(/, "Blocking browser dialogs must not be used.");
 assert.ok(
   html.indexOf("buildRegistrationPayload(form, event.id, state.role)") < html.indexOf("rpc(\"register_for_event\", payload)"),

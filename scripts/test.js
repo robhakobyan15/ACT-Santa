@@ -87,6 +87,15 @@ assert.ok(dressImageMigration.includes("personal_image_path"));
 assert.ok(dressImageMigration.includes("inspiration_image_path"));
 assert.ok(dressImageMigration.includes("grant update (title, description, collection, image_path, personal_image_path, inspiration_image_path)"));
 
+const giftHardeningMigration = await readFile("supabase/migrations/20261221_010_santa_gift_details_hardening.sql", "utf8");
+assert.ok(giftHardeningMigration.includes("status = 'published'"));
+assert.ok(giftHardeningMigration.includes("Gift details cannot change after matching finalization"));
+assert.ok(giftHardeningMigration.includes("v_server_limit integer := 10"));
+assert.ok(giftHardeningMigration.includes("record_act_ai_usage_server"));
+assert.ok(giftHardeningMigration.includes("revoke all on function public.record_act_ai_usage(text, text, text, integer, integer)"));
+assert.ok(giftHardeningMigration.includes("allowed_mime_types"));
+assert.ok(giftHardeningMigration.includes("10485760"));
+
 const adminMigration = await readFile("supabase/migrations/20261217_005_admin_management.sql", "utf8");
 assert.ok(adminMigration.includes("profiles organizer read"));
 assert.ok(adminMigration.includes("santa participant organizer read"));

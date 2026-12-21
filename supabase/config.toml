@@ -7,3 +7,6 @@ verify_jwt = false
 
 [functions.record-integration-check]
 verify_jwt = true
+
+[functions.record-ai-usage]
+verify_jwt = true

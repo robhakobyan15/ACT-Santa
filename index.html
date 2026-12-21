@@ -853,15 +853,6 @@
           onclick: () => togglePick(choiceId)
         }));
       }
-      if (idea.status !== "rejected") {
-        const choiceId = `submission:${idea.id}`;
-        item.append(el("button", {
-          type: "button",
-          className: "btn small ghost",
-          textContent: state.picks.includes(choiceId) ? "Remove ranked choice" : "Add to ranked choices",
-          onclick: () => togglePick(choiceId)
-        }));
-      }
       if (idea.status === "pending") {
         const edit = el("button", { type: "button", className: "btn small ghost", textContent: "Edit pending idea" });
         edit.addEventListener("click", async () => {
