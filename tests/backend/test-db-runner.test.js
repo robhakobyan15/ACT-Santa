@@ -34,7 +34,13 @@ if (command === "db") {
 appendFileSync(process.env.SUPABASE_TEST_LOG, JSON.stringify({ args, workdir }) + "\\n");
 if (args[0] === "test") process.stdout.write("ok 1 - synthetic pgTAP output\\n");
 `);
-  await writeFile(dockerPath, "#!/bin/sh\nexit 0\n");
+  await writeFile(dockerPath, `#!/bin/sh
+if [ "$1" = "ps" ]; then
+  printf 'supabase_db_acttestmock\\n'
+  exit 0
+fi
+exit 0
+`);
   await chmod(cliPath, 0o755);
   await chmod(dockerPath, 0o755);
   const env = {

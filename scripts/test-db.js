@@ -65,19 +65,26 @@ try {
   if (!run(["start", "--exclude", excluded], "isolated Supabase start")) process.exitCode = 1;
   else {
     await cp(join(repoRoot, "supabase/migrations"), join(tempSupabase, "migrations"), { recursive: true });
-    const clearHistory = spawnSync("docker", [
-      "exec",
-      `supabase_db_${projectId}`,
-      "psql",
-      "-U",
-      "postgres",
-      "-d",
-      "postgres",
-      "-v",
-      "ON_ERROR_STOP=1",
-      "-c",
-      "truncate table supabase_migrations.schema_migrations;"
-    ], { encoding: "utf8", stdio: "ignore" });
+    const containers = spawnSync("docker", ["ps", "--format", "{{.Names}}"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    const dbContainer = containers.status === 0
+      ? String(containers.stdout || "").split(/\r?\n/).map(name => name.trim()).find(name => /^supabase_db_/.test(name))
+      : null;
+    let clearHistory = { status: 1, error: null };
+    if (dbContainer) {
+      clearHistory = spawnSync("docker", [
+        "exec",
+        dbContainer,
+        "psql",
+        "-U",
+        "postgres",
+        "-d",
+        "postgres",
+        "-v",
+        "ON_ERROR_STOP=1",
+        "-c",
+        "truncate table supabase_migrations.schema_migrations;"
+      ], { encoding: "utf8", stdio: "ignore" });
+    }
     if (clearHistory.error || clearHistory.status !== 0) {
       console.error("FAIL: disposable Supabase migration history could not be reset.");
       process.exitCode = 1;
