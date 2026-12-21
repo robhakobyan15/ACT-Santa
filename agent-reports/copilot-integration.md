@@ -143,5 +143,12 @@
 
 - Created local integration commit `cad6d57505e5e7a7645808d931a674622aba6c59` (`Integrate ACT Santa 5.0 frontend and gift details`). The untracked `.vscode/` directory was excluded.
 - Normal non-force push was attempted and failed: `fatal: could not read Username for 'https://github.com': Device not configured`.
+
+## Database runner continuation
+
+- Exact commit `fe4a9af29d363ff6d0cfeb99c003469a6c9b8f13` ran CI but failed in `npm run test:db` during local Supabase stack startup.
+- The runner now surfaces bounded start/test stdout and stderr on failure.
+- Stale gift-details pgTAP assertions were corrected for migration 011's no-argument quota and idempotent usage RPC signatures.
+- Local `npm run test:db` remains BLOCKED because Supabase CLI/Docker are unavailable.
 - No PR was created because the new commit is not on the remote branch; an available PR write tool cannot make a correct PR from the stale remote HEAD. Remote feature remains at the pre-integration commit until GitHub authentication is available.
 - No force push, history rewrite, production migration, or deployment was performed.

@@ -27,6 +27,7 @@ Updated 2026-12-18.
 - `npm run validate:openapi`: PASS.
 - `npm run validate:migrations`: PASS.
 - `npm run test:db`: BLOCKED; `ACT_TEST_DATABASE_URL` is unavailable.
+- The isolated runner now exposes bounded Supabase start/test stderr so exact CI failures are actionable.
 
 - Live integration baseline: branch `feat/act-santa-phase1-hardening`, HEAD `85c3a4a7d715f842cbb76a5d6aef44b7841820a2`.
 - Live remote feature HEAD matched `85c3a4a7d715f842cbb76a5d6aef44b7841820a2`; remote `main` remained `bbcb4d935c61d1834b23f224fdbf5731818dbb1e`.

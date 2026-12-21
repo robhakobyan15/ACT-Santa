@@ -39,8 +39,8 @@ function run(args, label, { showOutput = false } = {}) {
   }
   if (result.status !== 0) {
     console.error(`FAIL: ${label} exited with status ${result.status ?? "unknown"}.`);
-    if (showOutput && result.stdout) console.error(result.stdout.slice(-8000));
-    if (showOutput && result.stderr) console.error(result.stderr.slice(-4000));
+    if (result.stdout) console.error(result.stdout.slice(-8000));
+    if (result.stderr) console.error(result.stderr.slice(-8000));
     return false;
   }
   if (showOutput && result.stdout) process.stdout.write(result.stdout);
