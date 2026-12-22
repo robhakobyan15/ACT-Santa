@@ -24,9 +24,56 @@ jobs:
       - run: npm run build
       - run: npm test
       - run: npm run validate:migrations
-      - run: npm run test:db
       - run: npm run validate:openapi
-      - run: npm run validate:migrations
       - run: find netlify/functions supabase/functions -name '*.js' -print0 | xargs -0 -n1 node --check
       - run: node --check frontend/registration.js
       - run: node --check tests/frontend/registration.test.js
+
+  # Runs the migrations against a disposable PostgreSQL and executes every pgTAP file.
+  # The job fails if any migration or test fails; no step here is permitted to swallow errors.
+  database:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install pgTAP into the disposable database
+        run: |
+          PGPASSWORD=postgres psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+          create extension if not exists pgtap cascade;
+          SQL
+      - name: Apply every migration in lexical filename order
+        run: |
+          for file in $(ls supabase/migrations/*.sql | sort); do
+            echo "Applying $file"
+            PGPASSWORD=postgres psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -q -f "$file"
+          done
+      - name: Run every pgTAP test file
+        run: |
+          failed=0
+          for file in $(ls supabase/tests/*.test.sql | sort); do
+            echo "Running $file"
+            if ! PGPASSWORD=postgres psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f "$file"; then
+              echo "FAIL: $file"
+              failed=1
+            fi
+          done
+          if [ "$failed" -ne 0 ]; then
+            echo "FAIL: at least one pgTAP file failed."
+            exit 1
+          fi
+          echo "PASS: every pgTAP file passed against the disposable database."
