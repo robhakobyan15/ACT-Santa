@@ -35,8 +35,10 @@ export async function handler(event) {
   if (!message || message.length > 500) return json(400, { error: "Message must be 1–500 characters." });
 
   const provider = (process.env.ACT_AI_PROVIDER || "openai").toLowerCase();
-  if (!["openai", "gemini"].includes(provider)) return json(503, { error: "Unsupported ACT AI provider." });
-  const apiKey = provider === "openai" ? process.env.OPENAI_API_KEY : process.env.GEMINI_API_KEY;
+  if (!["openai", "gemini", "openrouter"].includes(provider)) return json(503, { error: "Unsupported ACT AI provider." });
+  const apiKey = process.env[
+    provider === "openai" ? "OPENAI_API_KEY" : provider === "gemini" ? "GEMINI_API_KEY" : "OPENROUTER_API_KEY"
+  ];
   if (!apiKey) return json(503, { error: "The selected ACT AI provider is not configured." });
   const model = process.env.ACT_AI_MODEL?.trim();
   if (!model) return json(503, { error: "Set ACT_AI_MODEL after verifying access in the selected provider account." });
@@ -92,8 +94,40 @@ async function requestProvider(provider, model, apiKey, message, maxOutputTokens
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    const response = provider === "openai"
-      ? await fetch("https://api.openai.com/v1/responses", {
+    const response = provider === "gemini"
+      ? await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey
+          },
+          signal: controller.signal,
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTIONS }] },
+            contents: [{ role: "user", parts: [{ text: message }] }],
+            generationConfig: { maxOutputTokens }
+          })
+        })
+      : provider === "openrouter"
+        ? await fetch("https://openrouter.ai/api/v1/chat/completions", {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${apiKey}`,
+              "Content-Type": "application/json",
+              "HTTP-Referer": safeSiteOrigin(),
+              "X-Title": "ACT Santa"
+            },
+            signal: controller.signal,
+            body: JSON.stringify({
+              model,
+              messages: [
+                { role: "system", content: SYSTEM_INSTRUCTIONS },
+                { role: "user", content: message }
+              ],
+              max_tokens: maxOutputTokens
+            })
+          })
+        : await fetch("https://api.openai.com/v1/responses", {
           method: "POST",
           headers: {
             Authorization: `Bearer ${apiKey}`,
@@ -106,19 +140,6 @@ async function requestProvider(provider, model, apiKey, message, maxOutputTokens
             input: message,
             max_output_tokens: maxOutputTokens,
             store: false
-          })
-        })
-      : await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-goog-api-key": apiKey
-          },
-          signal: controller.signal,
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTIONS }] },
-            contents: [{ role: "user", parts: [{ text: message }] }],
-            generationConfig: { maxOutputTokens }
           })
         });
 
@@ -135,6 +156,16 @@ async function requestProvider(provider, model, apiKey, message, maxOutputTokens
         completionTokens: integerOrNull(payload.usage?.output_tokens)
       };
     }
+    if (provider === "openrouter") {
+      const reportedModel = typeof payload.model === "string" && payload.model.trim() ? payload.model.trim() : model;
+      return {
+        ok: true,
+        model: reportedModel,
+        reply: payload.choices?.[0]?.message?.content || "",
+        promptTokens: integerOrNull(payload.usage?.prompt_tokens),
+        completionTokens: integerOrNull(payload.usage?.completion_tokens)
+      };
+    }
     return {
       ok: true,
       model,
@@ -144,6 +175,15 @@ async function requestProvider(provider, model, apiKey, message, maxOutputTokens
     };
   } finally {
     clearTimeout(timeout);
+  }
+}
+
+function safeSiteOrigin() {
+  try {
+    const url = new URL(process.env.URL || "");
+    return url.protocol === "https:" || url.protocol === "http:" ? url.origin : "";
+  } catch {
+    return "";
   }
 }
 

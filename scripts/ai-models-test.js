@@ -10,6 +10,7 @@ function configure(provider = "openai") {
   process.env.ACT_AI_PROVIDER = provider;
   process.env.OPENAI_API_KEY = "openai-private-test-key";
   process.env.GEMINI_API_KEY = "gemini-private-test-key";
+  process.env.OPENROUTER_API_KEY = "openrouter-private-test-key";
 }
 
 function event(method = "GET") {
@@ -59,6 +60,29 @@ try {
 
   configure();
   delete process.env.OPENAI_API_KEY;
+  assert.equal((await handler(event())).statusCode, 503);
+
+  configure("openrouter");
+  globalThis.fetch = async (url, options = {}) => {
+    calls.push({ url: String(url), options });
+    if (String(url).endsWith("/auth/v1/user")) return new Response(JSON.stringify({ id: "test-user" }), { status: 200 });
+    assert.equal(String(url), "https://openrouter.ai/api/v1/models");
+    assert.equal(options.headers.Authorization, "Bearer openrouter-private-test-key");
+    return new Response(JSON.stringify({ data: [
+      { id: "test-vendor/test-model", name: "Test Model", context_length: 32768, pricing: { prompt: "0.000001", completion: "0.000002" } },
+      { id: 123 }
+    ] }), { status: 200 });
+  };
+  const openrouter = await handler(event());
+  assert.equal(openrouter.statusCode, 200);
+  assert.deepEqual(JSON.parse(openrouter.body).models, [{
+    id: "test-vendor/test-model", name: "Test Model", contextLength: 32768,
+    pricing: { prompt: "0.000001", completion: "0.000002" }
+  }]);
+  assert.equal(openrouter.body.includes("openrouter-private-test-key"), false);
+
+  configure("openrouter");
+  delete process.env.OPENROUTER_API_KEY;
   assert.equal((await handler(event())).statusCode, 503);
 
   console.log("ACT AI authenticated model-discovery tests passed.");

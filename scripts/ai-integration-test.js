@@ -18,10 +18,11 @@ function configure(provider = "openai") {
   process.env.SUPABASE_ANON_KEY = "public-test-key";
   process.env.ACT_AI_USAGE_SIGNING_SECRET = "test-only-ai-usage-signing-secret-32-bytes-minimum";
   process.env.ACT_AI_PROVIDER = provider;
-  process.env.ACT_AI_MODEL = provider === "openai" ? "test-openai-model" : "test-gemini-model";
+  process.env.ACT_AI_MODEL = provider === "openai" ? "test-openai-model" : provider === "gemini" ? "test-gemini-model" : "test-openrouter-model";
   process.env.ACT_AI_TIMEOUT_MS = "250";
   process.env.OPENAI_API_KEY = "private-openai-test-key";
   process.env.GEMINI_API_KEY = "private-gemini-test-key";
+  process.env.OPENROUTER_API_KEY = "private-openrouter-test-key";
   delete process.env.ACT_AI_FALLBACK_MODEL;
   calls.length = 0;
 }
@@ -110,6 +111,49 @@ try {
   const gemini = await handler(event());
   assert.equal(gemini.statusCode, 200);
   assert.match(gemini.body, /festive elf/);
+
+  configure("openrouter");
+  installFetch((url, init) => {
+    assert.equal(url, "https://openrouter.ai/api/v1/chat/completions");
+    assert.equal(init.headers.Authorization, "Bearer private-openrouter-test-key");
+    const requestBody = JSON.parse(init.body);
+    assert.equal(requestBody.model, "test-openrouter-model");
+    assert.equal(requestBody.messages[0].role, "system");
+    assert.equal(requestBody.messages[1].content, "Suggest a safe costume");
+    assert.equal(typeof requestBody.max_tokens, "number");
+    return response({
+      model: "test-openrouter-model:actual-reported",
+      choices: [{ message: { content: "A reindeer costume works well." } }],
+      usage: { prompt_tokens: 15, completion_tokens: 9 }
+    });
+  });
+  const openrouter = await handler(event());
+  assert.equal(openrouter.statusCode, 200);
+  assert.match(openrouter.body, /reindeer/);
+  assert.match(openrouter.body, /test-openrouter-model:actual-reported/, "Usage must record the provider-reported model.");
+  assert.equal(JSON.stringify(openrouter).includes("private-openrouter-test-key"), false);
+  const openrouterUsage = calls.find(call => call.url.endsWith("/functions/v1/record-ai-usage"));
+  assert.deepEqual({
+    provider: openrouterUsage && JSON.parse(openrouterUsage.init.body).provider,
+    model: openrouterUsage && JSON.parse(openrouterUsage.init.body).model,
+    prompt_tokens: openrouterUsage && JSON.parse(openrouterUsage.init.body).prompt_tokens,
+    completion_tokens: openrouterUsage && JSON.parse(openrouterUsage.init.body).completion_tokens
+  }, {
+    provider: "openrouter",
+    model: "test-openrouter-model:actual-reported",
+    prompt_tokens: 15,
+    completion_tokens: 9
+  });
+
+  configure("openrouter");
+  installFetch((url, init) => {
+    assert.equal(url, "https://openrouter.ai/api/v1/chat/completions");
+    return response({ error: { message: "insufficient credits" } }, 402);
+  });
+  const creditFailure = await handler(event());
+  assert.equal(creditFailure.statusCode, 502);
+  const failureUsage = calls.find(call => call.url.endsWith("/functions/v1/record-ai-usage"));
+  assert.equal(JSON.parse(failureUsage.init.body).status, "provider_error");
 
   configure();
   globalThis.fetch = async (input, init = {}) => {

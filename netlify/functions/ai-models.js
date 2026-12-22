@@ -13,8 +13,10 @@ export async function handler(event) {
   if (!auth.ok || !auth.data?.id) return json(401, { error: "Session validation failed." });
 
   const provider = (process.env.ACT_AI_PROVIDER || "openai").toLowerCase();
-  if (!new Set(["openai", "gemini"]).has(provider)) return json(503, { error: "Unsupported ACT AI provider." });
-  const apiKey = provider === "openai" ? process.env.OPENAI_API_KEY : process.env.GEMINI_API_KEY;
+  if (!new Set(["openai", "gemini", "openrouter"]).has(provider)) return json(503, { error: "Unsupported ACT AI provider." });
+  const apiKey = process.env[
+    provider === "openai" ? "OPENAI_API_KEY" : provider === "gemini" ? "GEMINI_API_KEY" : "OPENROUTER_API_KEY"
+  ];
   if (!apiKey) return json(503, { error: "The selected ACT AI provider is not configured." });
 
   const models = provider === "openai"
@@ -22,10 +24,15 @@ export async function handler(event) {
         method: "GET",
         headers: { Authorization: `Bearer ${apiKey}` }
       })
-    : await request("https://generativelanguage.googleapis.com/v1beta/models", {
-        method: "GET",
-        headers: { "x-goog-api-key": apiKey }
-      });
+    : provider === "gemini"
+      ? await request("https://generativelanguage.googleapis.com/v1beta/models", {
+          method: "GET",
+          headers: { "x-goog-api-key": apiKey }
+        })
+      : await request("https://openrouter.ai/api/v1/models", {
+          method: "GET",
+          headers: { Authorization: `Bearer ${apiKey}` }
+        });
   if (!models.ok) return json(502, { error: "ACT AI model discovery failed." });
 
   const available = provider === "openai"
@@ -34,7 +41,21 @@ export async function handler(event) {
         name: model.id,
         ownedBy: typeof model.owned_by === "string" ? model.owned_by : null
       }))
-    : (models.data?.models || [])
+    : provider === "openrouter"
+      ? (Array.isArray(models.data?.data) ? models.data.data : [])
+          .filter(model => typeof model?.id === "string" && model.id)
+          .map(model => ({
+            id: model.id,
+            name: typeof model.name === "string" && model.name ? model.name : model.id,
+            contextLength: Number.isInteger(model.context_length) ? model.context_length : null,
+            pricing: model.pricing && typeof model.pricing === "object"
+              ? {
+                  prompt: typeof model.pricing.prompt === "string" ? model.pricing.prompt : null,
+                  completion: typeof model.pricing.completion === "string" ? model.pricing.completion : null
+                }
+              : null
+          }))
+      : (models.data?.models || [])
         .filter(model => Array.isArray(model.supportedGenerationMethods)
           && model.supportedGenerationMethods.includes("generateContent"))
         .map(model => ({
