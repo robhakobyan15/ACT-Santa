@@ -203,6 +203,34 @@ try {
   assert.equal(fallback.statusCode, 200);
   assert.equal(modelAttempts, 2);
 
+  configure("openai");
+  process.env.ACT_AI_FALLBACK_PROVIDER = "gemini";
+  process.env.ACT_AI_FALLBACK_MODEL = "test-gemini-fallback";
+  installFetch((url, init) => {
+    if (url.includes("api.openai.com")) return response({ error: "model unavailable" }, 404);
+    if (url.includes("generativelanguage.googleapis.com")) {
+      assert.equal(init.headers["x-goog-api-key"], "private-gemini-test-key");
+      const requestBody = JSON.parse(init.body);
+      assert.equal(url, "https://generativelanguage.googleapis.com/v1beta/models/test-gemini-fallback:generateContent");
+      assert.equal(requestBody.contents[0].parts[0].text, "Suggest a safe costume");
+      return response({
+        candidates: [{ content: { parts: [{ text: "Explicit fallback reply." }] } }],
+        usageMetadata: { promptTokenCount: 5, candidatesTokenCount: 4 }
+      });
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  });
+  const crossFallback = await handler(event());
+  assert.equal(crossFallback.statusCode, 200);
+  assert.match(crossFallback.body, /Explicit fallback reply/);
+
+  configure("openai");
+  process.env.ACT_AI_FALLBACK_PROVIDER = "gemini";
+  delete process.env.GEMINI_API_KEY;
+  const unconfiguredFallback = await handler(event());
+  assert.equal(unconfiguredFallback.statusCode, 503);
+  assert.equal(calls.some(call => call.url.includes("api.openai.com")), false, "An unconfigured fallback must not trigger paid provider calls.");
+
   console.log("ACT AI mocked integration/security tests passed.");
 } finally {
   globalThis.fetch = originalFetch;

@@ -30,3 +30,28 @@ Commands and real results:
 NOT RUN: `npm run test:db` (BLOCKED — no Docker or Supabase CLI locally). The lexical mode has never executed against a real database.
 
 What is left: Phase C security migration, Phase D journey verification, Phase E OpenRouter completion, Phase F frontend, Phase G CI, Phase H handoff.
+
+## Phase C — SECURITY MIGRATION — IMPLEMENTED (not run live)
+
+Files changed:
+- `supabase/migrations/20261222120000_security_fixes.sql` (NEW, idempotent):
+  - C4: all 18 SECURITY DEFINER functions now `set search_path = public, pg_temp`.
+  - C1: dropped legacy `record_act_ai_usage(text,text,text,integer,integer)`; service-role-only recorder now accepts `openrouter` with token/provider/status bounds and request-id idempotency.
+  - C2: dropped `consume_act_ai_quota(integer)` defensively; quota limit is a server-side constant; EXECUTE revoked from anon/PUBLIC.
+  - C3: bucket private, `file_size_limit` 5 MB (5242880), MIME allowlist jpeg/png/webp; four owner-prefixed storage policies including a new UPDATE policy.
+  - C5: column grants verified for `dress_submissions` (descriptive only), `event_registrations`, `profiles`, `audit_logs`, `user_roles`.
+  - C6: assignment/exclusion writes revoked; giver-only + admin-only select policies reasserted.
+- `supabase/tests/security_hardening.test.sql` (NEW, 16 assertions) — **LOCAL DB TEST — NOT RUN**.
+
+Verification of the migration before commit (static only):
+- Confirmed all 18 `alter function` signatures match real definitions in earlier migrations.
+- Confirmed `personal_image_path`/`inspiration_image_path` exist (migration 20261221000009).
+- Corrected the profile column-grant section after finding migration 002 already grants specific columns.
+- Corrected the storage bucket column to quoted `"public"` and the reveal assertion to the real function body.
+
+Commands and real results:
+- `npm run validate:migrations` — PASS (12 files)
+- `npm test` — PASS (mocked/static suites only)
+- `git diff --check` — PASS
+
+BLOCKED: migration has never been applied to any database. No Docker/Supabase CLI locally.

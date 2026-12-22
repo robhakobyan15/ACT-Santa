@@ -51,13 +51,26 @@ export async function handler(event) {
   if (quota.data !== true) return json(429, { error: "ACT AI usage limit reached. Try again in the next minute." });
 
   const fallbackModel = process.env.ACT_AI_FALLBACK_MODEL?.trim() || "";
+  // A fallback model may only be used inside the same provider unless a fallback provider is
+  // explicitly configured. The actual answering provider and model are always recorded.
+  const fallbackProvider = ["openai", "gemini", "openrouter"].includes(
+    (process.env.ACT_AI_FALLBACK_PROVIDER || "").toLowerCase()
+  )
+    ? process.env.ACT_AI_FALLBACK_PROVIDER.toLowerCase()
+    : provider;
+  const fallbackApiKey = process.env[
+    fallbackProvider === "openai" ? "OPENAI_API_KEY" : fallbackProvider === "gemini" ? "GEMINI_API_KEY" : "OPENROUTER_API_KEY"
+  ];
+  if (!fallbackApiKey) return json(503, { error: "The configured ACT AI fallback provider is not configured." });
   const maxOutputTokens = boundedInteger(process.env.ACT_AI_MAX_OUTPUT_TOKENS, 350, 1, 600);
 
   let result;
   try {
     result = await requestProvider(provider, model, apiKey, message, maxOutputTokens);
-    if (!result.ok && fallbackModel && fallbackModel !== model && result.retryable) {
-      result = await requestProvider(provider, fallbackModel, apiKey, message, maxOutputTokens);
+    if (!result.ok && (fallbackModel || fallbackProvider !== provider) && result.retryable) {
+      if (fallbackModel) {
+        result = await requestProvider(fallbackProvider, fallbackModel, fallbackApiKey, message, maxOutputTokens);
+      }
     }
   } catch (error) {
     const status = error?.name === "AbortError" ? "timeout" : "provider_error";
@@ -79,7 +92,8 @@ export async function handler(event) {
     result.promptTokens,
     result.completionTokens,
     authorization,
-    authResult.data.id
+    authResult.data.id,
+    fallbackProvider !== provider || result.model !== model ? fallbackProvider : provider
   );
   if (!logged) return json(502, { error: "ACT AI usage could not be recorded." });
   return json(200, {
@@ -195,12 +209,15 @@ function extractOpenAIText(output) {
     .join("\n");
 }
 
-async function recordUsage(provider, model, status, promptTokens, completionTokens, authorization, userId) {
+async function recordUsage(provider, model, status, promptTokens, completionTokens, authorization, userId, answeredProvider) {
   if (!process.env.SUPABASE_URL || !process.env.SUPABASE_ANON_KEY) return false;
   const payload = {
     request_id: randomUUID(),
     user_id: userId,
     provider,
+    // When an explicitly configured fallback answered, record it so the actual answering
+    // provider is never hidden behind the configured primary.
+    answered_provider: answeredProvider || provider,
     model,
     status,
     prompt_tokens: promptTokens,
