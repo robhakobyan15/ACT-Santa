@@ -134,3 +134,67 @@ select version, name from supabase_migrations.schema_migrations order by version
 2. Apply migrations to the hosted Supabase project only with explicit approval, after checking the read-only `schema_migrations` query above.
 3. Add Netlify secrets `OPENAI_API_KEY` / `GEMINI_API_KEY` / `OPENROUTER_API_KEY`, `ACT_AI_USAGE_SIGNING_SECRET`, and set `ACT_AI_PROVIDER` / `ACT_AI_MODEL` only after `node scripts/list-openrouter-models.js` verifies the model.
 4. Run `npm run test:db` or the CI database job to prove the migrations and pgTAP files execute; they have never run against a real database.
+
+## SAFETY REVIEW PASS — defects found and fixed (2026-12-22, later in session)
+
+State verified: local HEAD `c921c6d`, `origin/feat/act-santa-phase1-hardening` `c921c6d` (published and in sync). The Phase A/B, C, E, F and G work was already committed in `9ef57da`, `a5e8755`, `3de58ab` and `c921c6d`; no migration file was renamed or edited by this review.
+
+### Migration safety — REMOTE HISTORY BLOCKED
+
+`supabase migration list --project-ref egzjctpfrwxoaapggglc` → `zsh: command not found: supabase` (exit 127). No Supabase CLI and no dashboard session exist here.
+
+CONCLUSION: whether the pre-rename 8-digit versions exist remotely is **BLOCKED** and cannot be determined from this machine. No remote migration operation was performed. Deployment migration compatibility stays BLOCKED.
+
+Required human verification, read-only, in the Supabase Dashboard SQL editor for `egzjctpfrwxoaapggglc`:
+
+```sql
+select version, name from supabase_migrations.schema_migrations order by version;
+```
+
+- If it returns the 14-digit names, the rename at `9ef57da` matches reality.
+- If it returns 8-digit names such as `20261217`, the hosted history must be reconciled before the renamed files are applied there. Do not rename again to guess.
+
+### Test runner review — CORRECT, with one limitation documented
+
+`scripts/test-db.js` `ACT_DB_APPLY_MODE=lexical` applies every migration in lexical filename order with `psql -v ON_ERROR_STOP=1`, printing `Applied <file>` for each migration, and refuses to start without Docker and a local `supabase_db_*` container. `ACT_DB_APPLY_MODE=bogus` exits 2 with a BLOCKED message (verified). No external or remote database URL is accepted anywhere in the runner or the CI workflow.
+
+Limitation: the psql mode applies against a bare local Supabase database container and does **not** re-run `supabase db reset`, so it does not replace the real Supabase CLI migration check. It is an explicit opt-in fallback, not the default, and the default Supabase CLI path remains what `npm run test:db` runs.
+
+### DEFECT 1 — CI database job would have failed at the first migration (FIXED)
+
+The `database` job used a bare `postgres:15-alpine` service. The migrations require the Supabase scaffolding that image does not have: the `anon`, `authenticated` and `service_role` roles, the `auth` schema, `auth.users`, `auth.uid()`, the `storage` schema with `storage.buckets`, `storage.objects`, `storage.foldername()` and `storage.filename()`, and the `pgjwt`/`supabase_js_v1` extensions. Migration `20261216000001_act_santa.sql` references `auth.users` at line 191 and creates `storage.buckets` rows at line 213.
+
+Fix: `.github/workflows/ci.yml` gains a "Bootstrap Supabase-compatible schema scaffolding" step that creates the roles, a minimal `auth.users` table, `auth.uid()` backed by `request.jwt.claim.sub` (which is what the pgTAP files drive through `set_config`), and the storage tables and helper functions, all inside the disposable job service. The job still fails if any migration or pgTAP test fails; no step is permitted to swallow errors.
+
+### DEFECT 2 — four pgTAP plan counts disagreed with their assertions (FIXED)
+
+pgTAP fails a file when the planned test count differs from the assertions actually run, so every one of these files would have failed in CI.
+
+| File | Was | Now | Cause |
+| --- | --- | --- | --- |
+| `security_hardening.test.sql` | `plan(16)` | `plan(18)` | 18 assertions present |
+| `integration_hub.test.sql` | `plan(14)` | `plan(13)` | 13 assertions present |
+| `santa_gift_details_hardening.test.sql` | `plan(8)` | `plan(7)` | 7 assertions present |
+| `dress_submission_image_paths.test.sql` | `plan(5)` | `plan(3)` | 3 assertions present |
+
+### DEFECT 3 — broken storage-policy assertion in `security_hardening.test.sql` (FIXED)
+
+The C3 check filtered `pg_policies` to `policyname like 'dress uploads owner insert' AND policyname like 'dress uploads owner update'`, which matches zero rows, and used `bool_and(qual || coalesce(with_check,'') like '%auth.uid()%' or ...)`, where `like` binds tighter than `||`/`or`. It could never validate anything.
+
+Replaced with a count assertion that checks both write policies individually: both `dress uploads owner insert` and `dress uploads owner update` must reference `auth.uid()` in `USING` and in `WITH CHECK`, expecting 2 rows. This keeps the plan at 18.
+
+### Regression guard added
+
+`scripts/validate-migrations.js` now fails when any `supabase/tests/*.test.sql` file has no `select plan(N)`, or when `N` disagrees with the number of `select ok|is|isnt|throws_ok|lives_ok` assertions in that file. It also enforces: a full 14-digit prefix per migration, unique migration versions, and lexical order equal to numeric order.
+
+### Commands run and real results (this review)
+
+- `npm run validate:migrations` — PASS (12 migrations, 6 pgTAP suites; now also checks version keys and plan counts)
+- `npm test` — PASS
+- `npm run build` — PASS
+- `npm run validate:openapi` — PASS
+- `git diff --check` — PASS
+- `supabase migration list` — BLOCKED (exit 127, CLI absent)
+- `npm run test:db` — BLOCKED (no Docker or Supabase CLI locally; not retried)
+
+Status for every pgTAP file remains **LOCAL DB TEST — NOT RUN**. No database was executed on this machine during this review, and the fixes above are static corrections validated only by the static validator.

@@ -71,4 +71,21 @@ assert.doesNotMatch(
   "Legacy pgTAP assertions must not remain after migration 011 supersedes the integer quota and legacy usage signatures"
 );
 
-console.log(`Validated ${migrations.length} migration files: no broad destructive SQL or embedded live service-role URL found.`);
+// A pgTAP plan that disagrees with the assertions in its file fails the suite at runtime, so
+// the count is checked here instead of only when a database is available to execute it.
+const tests = readdirSync("supabase/tests")
+  .filter(file => file.endsWith(".test.sql"));
+assert.ok(tests.length > 0, "Expected pgTAP test files");
+for (const file of tests) {
+  const sql = readFileSync(`supabase/tests/${file}`, "utf8");
+  const planned = /^\s*select plan\((\d+)\)/m.exec(sql);
+  assert.ok(planned, `${file} must declare a pgTAP plan`);
+  const assertions = sql.match(/^select\s+(?:ok|is|isnt|throws_ok|lives_ok|throws_like)\s*\(/gm) || [];
+  assert.equal(
+    assertions.length,
+    Number(planned[1]),
+    `${file} plans ${planned[1]} tests but contains ${assertions.length} assertions`
+  );
+}
+
+console.log(`Validated ${migrations.length} migration files and ${tests.length} pgTAP suites: no broad destructive SQL, embedded live service-role URL, duplicate migration version or pgTAP plan mismatch found.`);

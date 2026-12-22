@@ -1,5 +1,5 @@
 begin;
-select plan(5);
+select plan(3);
 
 select has_column('public', 'dress_submissions', 'personal_image_path', 'personal image path is stored separately');
 select has_column('public', 'dress_submissions', 'inspiration_image_path', 'inspiration image path is stored separately');

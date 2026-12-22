@@ -3,7 +3,7 @@
 -- Supabase CLI are unavailable on this machine. It is exercised in CI (Phase G).
 -- Synthetic users A, B and an organizer are used; no real participant or assignment is touched.
 begin;
-select plan(16);
+select plan(18);
 
 insert into auth.users(id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data)
 values
@@ -133,15 +133,19 @@ select is(
   4,
   'insert, select, update and delete storage policies are all owner-scoped'
 );
-select ok(
-  (select bool_and(qual || coalesce(with_check, '') like '%auth.uid()%'
-                   or with_check like '%auth.uid()%')
+-- Each write policy is checked on its own row: a single bool_and over rows filtered to two
+-- different policy names would aggregate across an impossible row set, and the unparenthesized
+-- "qual || with_check like ..." form binds tighter than the surrounding "or".
+select is(
+  (select count(*)
    from pg_policies
    where schemaname = 'storage'
      and tablename = 'objects'
-     and policyname like 'dress uploads owner insert'
-     and policyname like 'dress uploads owner update'),
-  'insert and update policies require the caller own path prefix'
+     and policyname in ('dress uploads owner insert', 'dress uploads owner update')
+     and coalesce(qual, '') like '%auth.uid()%'
+     and coalesce(with_check, '') like '%auth.uid()%'),
+  2,
+  'insert and update policies require the caller own path prefix in both USING and WITH CHECK'
 );
 
 -- C4 — Every SECURITY DEFINER function pins search_path to public plus a temp schema.
