@@ -47,23 +47,23 @@ assert.ok(!html.includes("actesportsru.netlify.app"), "Do not assign the identit
 assert.ok(html.includes("data-action=\"submissions\""), "Dress moderation workspace must be present");
 assert.ok(html.includes("data-action=\"participants\""), "Participant workspace must be present");
 
-const migration = await readFile("supabase/migrations/20261216_001_act_santa.sql", "utf8");
+const migration = await readFile("supabase/migrations/20261216000001_act_santa.sql", "utf8");
 assert.ok(migration.includes("enable row level security"));
 assert.ok(migration.includes("check (giver_id <> recipient_id)"));
 assert.ok(migration.includes("unique(event_id, recipient_id)"));
 assert.ok(migration.includes("dress-submissions"));
 
-const hardening = await readFile("supabase/migrations/20261217_002_security_hardening.sql", "utf8");
+const hardening = await readFile("supabase/migrations/20261217000002_security_hardening.sql", "utf8");
 assert.ok(hardening.includes("dress submissions owner edit pending"));
 assert.ok(hardening.includes("Matching is finalized and cannot be restarted"));
 assert.ok(hardening.includes("revoke insert, update, delete on public.user_roles"));
 
-const features = await readFile("supabase/migrations/20261217_003_act_santa_features.sql", "utf8");
+const features = await readFile("supabase/migrations/20261217000003_act_santa_features.sql", "utf8");
 assert.ok(features.includes("secret santa recipient wishlists"));
 assert.ok(features.includes("secret santa recipient profile"));
 assert.ok(features.includes("integration_registry"));
 
-const defects = await readFile("supabase/migrations/20261217_004_registration_privacy_preferences.sql", "utf8");
+const defects = await readFile("supabase/migrations/20261217000004_registration_privacy_preferences.sql", "utf8");
 assert.ok(defects.includes("revoke insert, update, delete on public.event_registrations from authenticated"));
 assert.ok(defects.includes("register_for_event"));
 assert.ok(defects.includes("review_event_registration"));
@@ -82,12 +82,12 @@ assert.ok(!/on conflict[\s\S]*?status\s*=\s*excluded\.status/i.test(defects));
 assert.ok(defects.includes("if auth.uid() is null or not public.is_admin()"));
 assert.ok(defects.includes("'full_name', coalesce(profile.full_name"));
 
-const dressImageMigration = await readFile("supabase/migrations/20261221_008_dress_submission_image_paths.sql", "utf8");
+const dressImageMigration = await readFile("supabase/migrations/20261221000008_dress_submission_image_paths.sql", "utf8");
 assert.ok(dressImageMigration.includes("personal_image_path"));
 assert.ok(dressImageMigration.includes("inspiration_image_path"));
 assert.ok(dressImageMigration.includes("grant update (title, description, collection, image_path, personal_image_path, inspiration_image_path)"));
 
-const giftHardeningMigration = await readFile("supabase/migrations/20261221_010_santa_gift_details_hardening.sql", "utf8");
+const giftHardeningMigration = await readFile("supabase/migrations/20261221000010_santa_gift_details_hardening.sql", "utf8");
 assert.ok(giftHardeningMigration.includes("status = 'published'"));
 assert.ok(giftHardeningMigration.includes("Gift details cannot change after matching finalization"));
 assert.ok(giftHardeningMigration.includes("v_server_limit integer := 10"));
@@ -96,14 +96,14 @@ assert.ok(giftHardeningMigration.includes("revoke all on function public.record_
 assert.ok(giftHardeningMigration.includes("allowed_mime_types"));
 assert.ok(giftHardeningMigration.includes("10485760"));
 
-const aiQuotaStorageMigration = await readFile("supabase/migrations/20261221_011_ai_quota_and_storage_hardening.sql", "utf8");
+const aiQuotaStorageMigration = await readFile("supabase/migrations/20261221000011_ai_quota_and_storage_hardening.sql", "utf8");
 assert.ok(aiQuotaStorageMigration.includes("create or replace function public.consume_act_ai_quota()"));
 assert.ok(aiQuotaStorageMigration.includes("v_user_count <= 10 and v_global_count <= 300"));
 assert.ok(aiQuotaStorageMigration.includes("revoke all on public.dress_priorities from public, anon, authenticated"));
 assert.ok(aiQuotaStorageMigration.includes("event_registrations_user_created_idx"));
 assert.ok(aiQuotaStorageMigration.includes("storage.filename(name)"));
 
-const adminMigration = await readFile("supabase/migrations/20261217_005_admin_management.sql", "utf8");
+const adminMigration = await readFile("supabase/migrations/20261217000005_admin_management.sql", "utf8");
 assert.ok(adminMigration.includes("profiles organizer read"));
 assert.ok(adminMigration.includes("santa participant organizer read"));
 assert.ok(adminMigration.includes("public.is_admin()"));

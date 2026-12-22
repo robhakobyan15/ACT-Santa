@@ -6,6 +6,24 @@ const migrations = readdirSync("supabase/migrations")
   .sort();
 assert.ok(migrations.length >= 11, "Expected the numbered migration set");
 
+// Every migration must carry a unique full 14-digit timestamp prefix. The Supabase CLI keys
+// schema_migrations.version from the leading digits, so two files sharing a shorter prefix
+// collide with "duplicate key value violates unique constraint schema_migrations_pkey".
+// A 14-digit prefix also guarantees lexical filename order equals migration order.
+const versions = new Map();
+for (const file of migrations) {
+  const version = /^(\d{14})_/.exec(file)?.[1];
+  assert.ok(version, `${file} must start with a full 14-digit timestamp prefix`);
+  const existing = versions.get(version);
+  assert.equal(existing, undefined, `Migration version ${version} is used by both ${existing} and ${file}`);
+  versions.set(version, file);
+}
+assert.deepEqual(
+  migrations.map(file => /^\d{14}/.exec(file)[0]),
+  migrations.map(file => /^\d{14}/.exec(file)[0]).sort(),
+  "Migration filenames must sort into the intended execution order"
+);
+
 const destructive = /\b(drop\s+table\b|truncate\s+table\b|delete\s+from\s+\w+\s*;)/i;
 for (const file of migrations) {
   const sql = readFileSync(`supabase/migrations/${file}`, "utf8");
@@ -13,14 +31,14 @@ for (const file of migrations) {
   assert.doesNotMatch(sql, /supabase\.co\/[^;]*service[_-]?role/i, `${file} contains a live service-role URL`);
 }
 
-const latest = readFileSync("supabase/migrations/20261221_010_santa_gift_details_hardening.sql", "utf8");
+const latest = readFileSync("supabase/migrations/20261221000010_santa_gift_details_hardening.sql", "utf8");
 assert.match(latest, /Event is not open for gift details/);
 assert.match(latest, /Gift details cannot change after matching finalization/);
 assert.match(latest, /record_act_ai_usage_server/);
 assert.match(latest, /allowed_mime_types/);
 assert.match(latest, /10485760/);
 
-const quotaAndStorage = readFileSync("supabase/migrations/20261221_011_ai_quota_and_storage_hardening.sql", "utf8");
+const quotaAndStorage = readFileSync("supabase/migrations/20261221000011_ai_quota_and_storage_hardening.sql", "utf8");
 assert.match(quotaAndStorage, /create or replace function public\.consume_act_ai_quota\(\)/);
 assert.match(quotaAndStorage, /v_user_count <= 10 and v_global_count <= 300/);
 assert.match(quotaAndStorage, /ai_usage_request_id_unique/);
@@ -28,7 +46,7 @@ assert.match(quotaAndStorage, /event_registrations_user_created_idx/);
 assert.match(quotaAndStorage, /storage\.filename\(name\)/);
 
 const matchingHardening = readFileSync(
-  "supabase/migrations/20261217_002_security_hardening.sql",
+  "supabase/migrations/20261217000002_security_hardening.sql",
   "utf8"
 );
 assert.doesNotMatch(

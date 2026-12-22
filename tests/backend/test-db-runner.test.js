@@ -29,7 +29,7 @@ if (command === "start") {
   if (!existsSync(workdir + "/supabase/tests/secret_santa_hardening.test.sql")) process.exit(24);
 }
 if (command === "db") {
-  if (!existsSync(workdir + "/supabase/migrations/20261216_001_act_santa.sql")) process.exit(25);
+  if (!existsSync(workdir + "/supabase/migrations/20261216000001_act_santa.sql")) process.exit(25);
 }
 appendFileSync(process.env.SUPABASE_TEST_LOG, JSON.stringify({ args, workdir }) + "\\n");
 if (args[0] === "test") process.stdout.write("ok 1 - synthetic pgTAP output\\n");
