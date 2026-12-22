@@ -1,6 +1,6 @@
 begin;
 create extension if not exists pgtap;
-select plan(32);
+select plan(37);
 
 -- Isolated fixture: one organizer, three active participants, one inactive participant.
 insert into auth.users(id, aud, role, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data)
@@ -43,6 +43,27 @@ select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001
 select lives_ok(
   $$select public.set_secret_santa_exclusion('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000003', true)$$,
   'organizer can set an exclusion before generation'
+);
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
+select is(
+  public.get_my_santa_recipient('20000000-0000-4000-8000-000000000001') is null,
+  true,
+  'recipient is not revealed before matching finalization'
+);
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+select lives_ok(
+  $$select public.set_secret_santa_exclusion('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000004', true)$$,
+  'organizer can exclude a second recipient before generation'
+);
+select throws_ok(
+  $$select public.generate_secret_santa('20000000-0000-4000-8000-000000000001', false, false)$$,
+  'P0001',
+  'No valid matching exists for the current exclusions',
+  'matching rejects an infeasible exclusion set'
+);
+select lives_ok(
+  $$select public.set_secret_santa_exclusion('20000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000004', false)$$,
+  'organizer can remove an exclusion before generation'
 );
 select is(
   (select count(*)::integer from public.santa_exclusions where event_id = '20000000-0000-4000-8000-000000000001'),
@@ -184,6 +205,13 @@ select is(
   3,
   'finalization locks every assignment atomically'
 );
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
+select is(
+  public.get_my_santa_recipient('20000000-0000-4000-8000-000000000001') is not null,
+  true,
+  'active giver can reveal their recipient after finalization'
+);
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
 select throws_ok(
   $$select public.reset_secret_santa('20000000-0000-4000-8000-000000000001')$$,
   'P0001',

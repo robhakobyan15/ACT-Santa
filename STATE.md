@@ -1,8 +1,14 @@
 # ACT OS / ACT Santa state
 
-Updated 2026-12-18.
+Updated 2026-12-22.
 
 ## Verified this session
+
+- Branch and local/remote feature HEAD: `feat/act-santa-phase1-hardening` / `57d1ec3676312384ac16769ba139e571ac39dd6c`. Remote `main` remains `bbcb4d935c61d1834b23f224fdbf5731818dbb1e`; no matching PR exists. No background agents are active; `.vscode/` remains preserved and untracked.
+- Added five focused pgTAP assertions for infeasible matching exclusions, recipient secrecy before finalization, and the active giver's private recipient reveal. The fixture now declares 37 assertions; database execution remains blocked.
+- `npm test`, `npm run build`, `npm run validate:openapi`, `npm run validate:migrations`, and `git diff --check`: PASS. `npm run test:db`: BLOCKED because Supabase CLI and Docker are unavailable locally.
+- Exact-HEAD GitHub Actions run `50811769126`: FAIL during `db reset` before pgTAP. Supabase reports duplicate key `(version)=(20261217)` applying `20261217_003_act_santa_features.sql`.
+- Remote Supabase migration history could not be inspected: Supabase MCP/CLI and credentials are unavailable, and the Supabase dashboard requires sign-in. Do not rename migration files until applied versions are checked; no migration or deployment was performed.
 
 - Live database runner is local-stack-only and rejects external database URLs by design.
 - Migration 011 was reviewed with migrations 009/010.

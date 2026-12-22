@@ -1,10 +1,12 @@
 # Integration status
 
-Updated 2026-12-18. “Connected” means an actual authorized provider call succeeded; configuration presence or a mock is not proof.
+Updated 2026-12-22. “Connected” means an actual authorized provider call succeeded; configuration presence or a mock is not proof.
+
+Current release evidence: local/remote feature HEAD is `57d1ec3676312384ac16769ba139e571ac39dd6c`; remote `main` remains `bbcb4d935c61d1834b23f224fdbf5731818dbb1e`. No matching PR exists. Exact-HEAD CI run `50811769126` failed in local migration reset before pgTAP because version `20261217` was already recorded while applying `20261217_003_act_santa_features.sql`. Supabase project migration history is not verified: no Supabase MCP/CLI or credentials are available, and the dashboard requires sign-in. Migration renaming is blocked until applied versions are checked.
 
 | Provider | Status | Authentication / permissions observed | Actual check | Remaining work |
 | --- | --- | --- | --- | --- |
-| GitHub publication | Partially connected | GitHub MCP read access is authenticated. Shell Git push succeeded for the feature branch. Pull-request creation is blocked because no PR write integration is active. | Remote branch verified at `32fca4746b0ae3219d32af3cb53bf4ce8079e295`. GitHub Actions run `50780289355` passed. No PR exists. | Sign in to GitHub or provide an authorized PR write integration. |
+| GitHub publication | Partially connected | GitHub MCP read access is authenticated; the feature branch is published. No PR-write integration is active. | Feature HEAD `57d1ec3676312384ac16769ba139e571ac39dd6c`; `main` remains `bbcb4d935c61d1834b23f224fdbf5731818dbb1e`; no matching PR. Exact-HEAD CI run `50811769126` failed before pgTAP. | Resolve the migration failure, pass required checks, and obtain an authorized PR-write path plus required review. |
 | Supabase | Adapter implemented; live verification unavailable | Netlify forwards the organizer's ACT ID JWT and public anon key to `record-integration-check`. The Edge Function independently checks the session and organizer/admin role, derives actor identity, and uses the service-role key from Supabase Edge secrets only. | Mocked auth/role, payload, actor attribution, timeout, and provider-check tests passed. No live project request, schema, migration, auth-provider, Storage, or RLS state was verified. See official [Auth user](https://supabase.com/docs/reference/javascript/auth-getuser) and [RPC](https://supabase.com/docs/reference/javascript/rpc) contracts. | Validate migration `007` on an isolated database and deploy the Edge Function only after authorized review; then run an authorized live check. |
 | Netlify | Adapter implemented; not configured or connected | Backend-only `NETLIFY_AUTH_TOKEN` and explicitly identified `NETLIFY_SITE_ID`. | Mocked `GET /api/v1/sites/{site_id}` and `GET /api/v1/sites/{site_id}/deploys?per_page=5` passed; no live request. See [Netlify API docs](https://docs.netlify.com/api-and-cli-guides/api-guides/get-started-with-api/). | Owner must confirm site ID/domain. Deploy list/state read is implemented; build logs/results, preview triggering, and environment-variable metadata are not. |
 | OpenAI | AI adapter implemented; not configured or live-verified | Backend-only `OPENAI_API_KEY`; model list and Responses API requests are server-side. | Mocked inference, authenticated model listing, quota and error tests passed; no provider request. See [model list](https://developers.openai.com/api/reference/resources/models/methods/list). | Configure key and test model discovery plus an authorized request; account-specific model availability is unknown. |
@@ -19,20 +21,21 @@ Updated 2026-12-18. “Connected” means an actual authorized provider call suc
 
 - `npm run test:db` now requires Supabase CLI plus Docker and creates a random temporary local Supabase project.
 - It does not accept `ACT_TEST_DATABASE_URL` or another external database target.
-- Current environment: BLOCKED because Supabase CLI is unavailable.
-- GitHub Actions includes Supabase CLI setup and the disposable local database runner.
+- Current environment: BLOCKED because Supabase CLI and Docker are unavailable.
+- GitHub Actions has Supabase CLI setup and the disposable local database runner, but its latest run failed during migration reset; no pgTAP file ran successfully.
+- Migration history read status: BLOCKED; no remote applied-version list was obtained. Do not infer that the remote history is empty or rename migration files until verified.
 
 ## ACT Santa 5.0 implementation status
 
-- Final remote feature HEAD: `bd841923575d3fbe7fdc2b221d013d4511aed565`.
-- GitHub Actions run `50801069804`: PASS.
+- Current local and remote feature HEAD: `57d1ec3676312384ac16769ba139e571ac39dd6c`.
+- Exact-HEAD GitHub Actions run `50811769126`: FAIL in migration reset before pgTAP.
 
 - Frontend: responsive navigation, announcements, live status, registration loading/error handling, dress personal/inspiration image fields, pending submission editing and expanded admin surfaces are present in the working tree.
 - Backend: migration 008 adds separate `personal_image_path` and `inspiration_image_path` columns and column-level authenticated update grants.
 - Remaining runtime verification: migration 008 is unapplied; pgTAP is not run without an isolated PostgreSQL/Supabase runtime.
 - Secret Santa, wishlist, event, announcement, catalog and admin operations remain subject to their existing Supabase RPC/RLS contracts and require live database verification.
 - Migration 010 hardens legacy and combined gift-detail RPCs, fixes AI quota accounting to a server-controlled limit, routes AI usage through an Edge Function, and constrains the private dress bucket to JPG/PNG/WebP and 10 MB.
-- `npm run test:db` exists but is BLOCKED until an isolated `ACT_TEST_DATABASE_URL` and `psql`/Supabase-compatible database are available.
+- `npm run test:db` is local-stack-only; `ACT_TEST_DATABASE_URL` is not accepted. Real PostgreSQL verification remains blocked until Supabase CLI/Docker are available and the duplicate migration version is resolved safely.
 
 ## Database artifact status
 
