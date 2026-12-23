@@ -35,9 +35,9 @@ export async function handler(event) {
   if (!message || message.length > 500) return json(400, { error: "Message must be 1–500 characters." });
 
   const provider = (process.env.ACT_AI_PROVIDER || "openai").toLowerCase();
-  if (!["openai", "gemini", "openrouter"].includes(provider)) return json(503, { error: "Unsupported ACT AI provider." });
+  if (!["openai", "gemini", "openrouter", "nvidia"].includes(provider)) return json(503, { error: "Unsupported ACT AI provider." });
   const apiKey = process.env[
-    provider === "openai" ? "OPENAI_API_KEY" : provider === "gemini" ? "GEMINI_API_KEY" : "OPENROUTER_API_KEY"
+    provider === "openai" ? "OPENAI_API_KEY" : provider === "gemini" ? "GEMINI_API_KEY" : provider === "openrouter" ? "OPENROUTER_API_KEY" : "NVIDIA_API_KEY"
   ];
   if (!apiKey) return json(503, { error: "The selected ACT AI provider is not configured." });
   const model = process.env.ACT_AI_MODEL?.trim();
@@ -53,13 +53,13 @@ export async function handler(event) {
   const fallbackModel = process.env.ACT_AI_FALLBACK_MODEL?.trim() || "";
   // A fallback model may only be used inside the same provider unless a fallback provider is
   // explicitly configured. The actual answering provider and model are always recorded.
-  const fallbackProvider = ["openai", "gemini", "openrouter"].includes(
+  const fallbackProvider = ["openai", "gemini", "openrouter", "nvidia"].includes(
     (process.env.ACT_AI_FALLBACK_PROVIDER || "").toLowerCase()
   )
     ? process.env.ACT_AI_FALLBACK_PROVIDER.toLowerCase()
     : provider;
   const fallbackApiKey = process.env[
-    fallbackProvider === "openai" ? "OPENAI_API_KEY" : fallbackProvider === "gemini" ? "GEMINI_API_KEY" : "OPENROUTER_API_KEY"
+    fallbackProvider === "openai" ? "OPENAI_API_KEY" : fallbackProvider === "gemini" ? "GEMINI_API_KEY" : fallbackProvider === "openrouter" ? "OPENROUTER_API_KEY" : "NVIDIA_API_KEY"
   ];
   if (!fallbackApiKey) return json(503, { error: "The configured ACT AI fallback provider is not configured." });
   const maxOutputTokens = boundedInteger(process.env.ACT_AI_MAX_OUTPUT_TOKENS, 350, 1, 600);
@@ -141,21 +141,38 @@ async function requestProvider(provider, model, apiKey, message, maxOutputTokens
               max_tokens: maxOutputTokens
             })
           })
-        : await fetch("https://api.openai.com/v1/responses", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-            "Content-Type": "application/json"
-          },
-          signal: controller.signal,
-          body: JSON.stringify({
-            model,
-            instructions: SYSTEM_INSTRUCTIONS,
-            input: message,
-            max_output_tokens: maxOutputTokens,
-            store: false
-          })
-        });
+        : provider === "nvidia"
+          ? await fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${apiKey}`,
+                "Content-Type": "application/json"
+              },
+              signal: controller.signal,
+              body: JSON.stringify({
+                model,
+                messages: [
+                  { role: "system", content: SYSTEM_INSTRUCTIONS },
+                  { role: "user", content: message }
+                ],
+                max_tokens: maxOutputTokens
+              })
+            })
+          : await fetch("https://api.openai.com/v1/responses", {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${apiKey}`,
+              "Content-Type": "application/json"
+            },
+            signal: controller.signal,
+            body: JSON.stringify({
+              model,
+              instructions: SYSTEM_INSTRUCTIONS,
+              input: message,
+              max_output_tokens: maxOutputTokens,
+              store: false
+            })
+          });
 
     if (!response.ok) {
       return { ok: false, model, retryable: response.status !== 401 && response.status !== 403 };
@@ -171,6 +188,16 @@ async function requestProvider(provider, model, apiKey, message, maxOutputTokens
       };
     }
     if (provider === "openrouter") {
+      const reportedModel = typeof payload.model === "string" && payload.model.trim() ? payload.model.trim() : model;
+      return {
+        ok: true,
+        model: reportedModel,
+        reply: payload.choices?.[0]?.message?.content || "",
+        promptTokens: integerOrNull(payload.usage?.prompt_tokens),
+        completionTokens: integerOrNull(payload.usage?.completion_tokens)
+      };
+    }
+    if (provider === "nvidia") {
       const reportedModel = typeof payload.model === "string" && payload.model.trim() ? payload.model.trim() : model;
       return {
         ok: true,

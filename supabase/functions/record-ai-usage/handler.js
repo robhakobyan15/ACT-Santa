@@ -1,6 +1,6 @@
 const MAX_BODY_BYTES = 4096;
 const SIGNATURE_WINDOW_MS = 60_000;
-const PROVIDERS = new Set(["openai", "gemini"]);
+const PROVIDERS = new Set(["openai", "gemini", "openrouter", "nvidia"]);
 const STATUSES = new Set(["success", "provider_error", "timeout"]);
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 

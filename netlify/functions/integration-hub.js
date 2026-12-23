@@ -191,6 +191,22 @@ export const integrationAdapters = [
     dataClassification: "unknown; integration not enabled", owner: "ACT College application owner", enabled: false,
     validateConfiguration: () => ({ configured: false, missing: ["owner-confirmed application identity and API documentation"] }),
     async testConnection() { throw Object.assign(new Error("ACT Esports identity and API are not verified."), { status: 404 }); }
+  },
+  {
+    id: "nvidia", name: "NVIDIA NIM", apiVersion: "v1", documentation: "https://docs.nvidia.com/nim/",
+    credentials: ["NVIDIA_API_KEY"], authentication: "server-side API key", scopes: ["models.list", "chat.completions"],
+    capabilities: ["models.list", "chat.completions"], dataClassification: "user prompts; event content", owner: "ACT AI", enabled: true,
+    validateConfiguration: configured("NVIDIA_API_KEY"),
+    async testConnection({ env, fetchImpl }) {
+      const result = await request(fetchImpl, "https://integrate.api.nvidia.com/v1/models", { headers: { Authorization: `Bearer ${env.NVIDIA_API_KEY}` } });
+      if (!result.ok) throw providerError(result.status);
+      const models = Array.isArray(result.data?.data) ? result.data.data : [];
+      return {
+        modelCount: models.length,
+        models: models.slice(0, 50).map(model => ({ id: model.id, name: model.name || model.id, contextLength: model.context_length || null })),
+        capabilities: ["models.list", "chat.completions"]
+      };
+    }
   }
 ];
 

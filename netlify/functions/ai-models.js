@@ -13,9 +13,9 @@ export async function handler(event) {
   if (!auth.ok || !auth.data?.id) return json(401, { error: "Session validation failed." });
 
   const provider = (process.env.ACT_AI_PROVIDER || "openai").toLowerCase();
-  if (!new Set(["openai", "gemini", "openrouter"]).has(provider)) return json(503, { error: "Unsupported ACT AI provider." });
+  if (!new Set(["openai", "gemini", "openrouter", "nvidia"]).has(provider)) return json(503, { error: "Unsupported ACT AI provider." });
   const apiKey = process.env[
-    provider === "openai" ? "OPENAI_API_KEY" : provider === "gemini" ? "GEMINI_API_KEY" : "OPENROUTER_API_KEY"
+    provider === "openai" ? "OPENAI_API_KEY" : provider === "gemini" ? "GEMINI_API_KEY" : provider === "openrouter" ? "OPENROUTER_API_KEY" : "NVIDIA_API_KEY"
   ];
   if (!apiKey) return json(503, { error: "The selected ACT AI provider is not configured." });
 
@@ -29,10 +29,15 @@ export async function handler(event) {
           method: "GET",
           headers: { "x-goog-api-key": apiKey }
         })
-      : await request("https://openrouter.ai/api/v1/models", {
-          method: "GET",
-          headers: { Authorization: `Bearer ${apiKey}` }
-        });
+      : provider === "openrouter"
+        ? await request("https://openrouter.ai/api/v1/models", {
+            method: "GET",
+            headers: { Authorization: `Bearer ${apiKey}` }
+          })
+        : await request("https://integrate.api.nvidia.com/v1/models", {
+            method: "GET",
+            headers: { Authorization: `Bearer ${apiKey}` }
+          });
   if (!models.ok) return json(502, { error: "ACT AI model discovery failed." });
 
   const available = provider === "openai"
@@ -55,19 +60,33 @@ export async function handler(event) {
                 }
               : null
           }))
-      : (models.data?.models || [])
-        .filter(model => Array.isArray(model.supportedGenerationMethods)
-          && model.supportedGenerationMethods.includes("generateContent"))
-        .map(model => ({
-          id: typeof model.baseModelId === "string" && model.baseModelId
-            ? model.baseModelId
-            : String(model.name || "").replace(/^models\//, ""),
-          name: typeof model.displayName === "string" ? model.displayName : model.name,
-          inputTokenLimit: Number.isInteger(model.inputTokenLimit) ? model.inputTokenLimit : null,
-          outputTokenLimit: Number.isInteger(model.outputTokenLimit) ? model.outputTokenLimit : null,
-          supportedMethods: model.supportedGenerationMethods
-        }))
-        .filter(model => model.id);
+      : provider === "nvidia"
+        ? (Array.isArray(models.data?.data) ? models.data.data : [])
+            .filter(model => typeof model?.id === "string" && model.id)
+            .map(model => ({
+              id: model.id,
+              name: typeof model.name === "string" && model.name ? model.name : model.id,
+              contextLength: Number.isInteger(model.context_length) ? model.context_length : null,
+              pricing: model.pricing && typeof model.pricing === "object"
+                ? {
+                    prompt: typeof model.pricing.prompt === "string" ? model.pricing.prompt : null,
+                    completion: typeof model.pricing.completion === "string" ? model.pricing.completion : null
+                  }
+                : null
+            }))
+        : (models.data?.models || [])
+          .filter(model => Array.isArray(model.supportedGenerationMethods)
+            && model.supportedGenerationMethods.includes("generateContent"))
+          .map(model => ({
+            id: typeof model.baseModelId === "string" && model.baseModelId
+              ? model.baseModelId
+              : String(model.name || "").replace(/^models\//, ""),
+            name: typeof model.displayName === "string" ? model.displayName : model.name,
+            inputTokenLimit: Number.isInteger(model.inputTokenLimit) ? model.inputTokenLimit : null,
+            outputTokenLimit: Number.isInteger(model.outputTokenLimit) ? model.outputTokenLimit : null,
+            supportedMethods: model.supportedGenerationMethods
+          }))
+          .filter(model => model.id);
 
   return json(200, { provider, models: available });
 }

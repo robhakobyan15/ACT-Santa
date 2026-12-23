@@ -32,6 +32,13 @@ const providers = {
     endpoint: "https://openrouter.ai/api/v1/models",
     headers: apiKey => ({ Authorization: `Bearer ${apiKey}` }),
     ids: data => (Array.isArray(data?.data) ? data.data : []).map(model => model?.id)
+  },
+  nvidia: {
+    envKey: "NVIDIA_API_KEY",
+    modelEnv: ["NVIDIA_MODEL", "NVIDIA_FALLBACK_MODEL", "ACT_AI_MODEL", "ACT_AI_FALLBACK_MODEL"],
+    endpoint: "https://integrate.api.nvidia.com/v1/models",
+    headers: apiKey => ({ Authorization: `Bearer ${apiKey}` }),
+    ids: data => (Array.isArray(data?.data) ? data.data : []).map(model => model?.id)
   }
 };
 

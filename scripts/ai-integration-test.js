@@ -18,11 +18,12 @@ function configure(provider = "openai") {
   process.env.SUPABASE_ANON_KEY = "public-test-key";
   process.env.ACT_AI_USAGE_SIGNING_SECRET = "test-only-ai-usage-signing-secret-32-bytes-minimum";
   process.env.ACT_AI_PROVIDER = provider;
-  process.env.ACT_AI_MODEL = provider === "openai" ? "test-openai-model" : provider === "gemini" ? "test-gemini-model" : "test-openrouter-model";
+  process.env.ACT_AI_MODEL = provider === "openai" ? "test-openai-model" : provider === "gemini" ? "test-gemini-model" : provider === "openrouter" ? "test-openrouter-model" : "test-nvidia-model";
   process.env.ACT_AI_TIMEOUT_MS = "250";
   process.env.OPENAI_API_KEY = "private-openai-test-key";
   process.env.GEMINI_API_KEY = "private-gemini-test-key";
   process.env.OPENROUTER_API_KEY = "private-openrouter-test-key";
+  process.env.NVIDIA_API_KEY = "private-nvidia-test-key";
   delete process.env.ACT_AI_FALLBACK_MODEL;
   calls.length = 0;
 }
@@ -143,6 +144,39 @@ try {
     model: "test-openrouter-model:actual-reported",
     prompt_tokens: 15,
     completion_tokens: 9
+  });
+
+  configure("nvidia");
+  installFetch((url, init) => {
+    assert.equal(url, "https://integrate.api.nvidia.com/v1/chat/completions");
+    assert.equal(init.headers.Authorization, "Bearer private-nvidia-test-key");
+    const requestBody = JSON.parse(init.body);
+    assert.equal(requestBody.model, "test-nvidia-model");
+    assert.equal(requestBody.messages[0].role, "system");
+    assert.equal(requestBody.messages[1].content, "Suggest a safe costume");
+    assert.equal(typeof requestBody.max_tokens, "number");
+    return response({
+      model: "test-nvidia-model:actual-reported",
+      choices: [{ message: { content: "A NVIDIA-themed costume." } }],
+      usage: { prompt_tokens: 18, completion_tokens: 11 }
+    });
+  });
+  const nvidia = await handler(event());
+  assert.equal(nvidia.statusCode, 200);
+  assert.match(nvidia.body, /NVIDIA-themed/);
+  assert.match(nvidia.body, /test-nvidia-model:actual-reported/, "Usage must record the provider-reported model.");
+  assert.equal(JSON.stringify(nvidia).includes("private-nvidia-test-key"), false);
+  const nvidiaUsage = calls.find(call => call.url.endsWith("/functions/v1/record-ai-usage"));
+  assert.deepEqual({
+    provider: nvidiaUsage && JSON.parse(nvidiaUsage.init.body).provider,
+    model: nvidiaUsage && JSON.parse(nvidiaUsage.init.body).model,
+    prompt_tokens: nvidiaUsage && JSON.parse(nvidiaUsage.init.body).prompt_tokens,
+    completion_tokens: nvidiaUsage && JSON.parse(nvidiaUsage.init.body).completion_tokens
+  }, {
+    provider: "nvidia",
+    model: "test-nvidia-model:actual-reported",
+    prompt_tokens: 18,
+    completion_tokens: 11
   });
 
   configure("openrouter");
