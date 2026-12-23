@@ -114,15 +114,16 @@ grant execute on function public.record_act_ai_usage_server(uuid, uuid, text, te
   to service_role;
 
 -- C3 — The dress submission bucket stays private, and the database enforces the MIME and
--- byte-size limits. Five megabytes is the configured ceiling for a submission image.
+-- byte-size limits. Ten megabytes is the configured ceiling for a submission image.
 update storage.buckets
 set public = false,
     allowed_mime_types = array['image/jpeg','image/png','image/webp']::text[],
-    file_size_limit = 5242880
+    file_size_limit = 10485760
 where id = 'dress-submissions';
 
--- C3 — Object access requires the owner's own path prefix, a supported image extension, and a
--- supported content type. Update cannot move an object into another user's folder.
+-- C3 — Object access requires the owner's own path prefix and a supported image extension.
+-- The bucket metadata enforces the MIME allowlist and size limit. Update cannot move an
+-- object into another user's folder.
 drop policy if exists "dress uploads owner insert" on storage.objects;
 drop policy if exists "dress uploads owner read" on storage.objects;
 drop policy if exists "dress uploads owner delete" on storage.objects;
@@ -134,7 +135,6 @@ with check (
   bucket_id = 'dress-submissions'
   and (storage.foldername(name))[1] = auth.uid()::text
   and lower(storage.filename(name)) ~ '\.(jpg|jpeg|png|webp)$'
-  and content_type in ('image/jpeg', 'image/png', 'image/webp')
 );
 
 create policy "dress uploads owner update"
@@ -143,13 +143,11 @@ using (
   bucket_id = 'dress-submissions'
   and (storage.foldername(name))[1] = auth.uid()::text
   and lower(storage.filename(name)) ~ '\.(jpg|jpeg|png|webp)$'
-  and content_type in ('image/jpeg', 'image/png', 'image/webp')
 )
 with check (
   bucket_id = 'dress-submissions'
   and (storage.foldername(name))[1] = auth.uid()::text
   and lower(storage.filename(name)) ~ '\.(jpg|jpeg|png|webp)$'
-  and content_type in ('image/jpeg', 'image/png', 'image/webp')
 );
 
 create policy "dress uploads owner read"

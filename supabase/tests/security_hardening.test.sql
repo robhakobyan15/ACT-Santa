@@ -115,8 +115,8 @@ select is(
 );
 select is(
   (select file_size_limit from storage.buckets where id = 'dress-submissions'),
-  5242880,
-  'the dress submission bucket caps uploads at five megabytes'
+  10485760,
+  'the dress submission bucket caps uploads at ten megabytes'
 );
 select is(
   (select allowed_mime_types from storage.buckets where id = 'dress-submissions'),
