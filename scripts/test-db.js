@@ -176,7 +176,7 @@ try {
   else {
     await cp(join(repoRoot, "supabase/migrations"), join(tempSupabase, "migrations"), { recursive: true });
     if (!run(["db", "reset", "--local", "--no-seed"], "isolated local migration reset")) process.exitCode = 1;
-    else if (!run(["test", "db", "--jobs", "1"], "pgTAP database suite", { showOutput: true })) process.exitCode = 1;
+    else if (!run(["test", "db", "--local"], "pgTAP database suite", { showOutput: true })) process.exitCode = 1;
   }
   if (process.exitCode !== 1) {
     testSucceeded = true;

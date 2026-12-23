@@ -57,7 +57,7 @@ exit 0
   const excludedServices = calls[0].args[calls[0].args.indexOf("--exclude") + 1];
   assert.ok(excludedServices.includes("studio"), "the isolated test stack should skip Studio");
   assert.ok(!excludedServices.includes("storage-api") && !excludedServices.includes("gotrue"), "Auth and Storage services must initialize their local database schemas");
-  assert.ok(calls[2].args.includes("1"), "pgTAP files should run serially");
+  assert.ok(calls[2].args.includes("--local"), "pgTAP files should run against the disposable local stack");
   assert.ok(calls[3].args.includes("--no-backup"), "the runner must remove only its temporary database volume");
   assert.ok(!existsSync(calls[0].workdir), "temporary project files must be removed after a successful run");
 
