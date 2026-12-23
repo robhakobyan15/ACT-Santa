@@ -1,0 +1,12 @@
+project_id = "egzjctpfrwxoaapggglc"
+
+# The function handles OPTIONS itself and verifies the user's JWT and organizer role
+# before privileged work. Keeping this gateway check off lets preflight requests reach it.
+[functions.generate-secret-santa]
+verify_jwt = false
+
+[functions.record-integration-check]
+verify_jwt = true
+
+[functions.record-ai-usage]
+verify_jwt = true
